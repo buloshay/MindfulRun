@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MindfulRun · 正念音景完整交互原型 (Flutter Spec Preview)</title>
+  <style>
+    :root {
+      --bg-base: #2D2638;
+      --orb-primary: #E07A5F;
+      --orb-secondary: #F2CC8F;
+      --text-main: #FAF6F0;
+      --text-muted: rgba(250, 246, 240, 0.68);
+      --glass-bg: rgba(255, 255, 255, 0.10);
+      --glass-border: rgba(255, 255, 255, 0.18);
+      --accent: #F2CC8F;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Plus Jakarta Sans", sans-serif;
+      background: #0f1117;
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+      gap: 28px;
+      flex-wrap: wrap;
+    }
+
+    .phone-frame {
+      position: relative;
+      width: 390px;
+      height: 844px;
+      border-radius: 46px;
+      overflow: hidden;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65), 0 0 0 10px #222530, 0 0 0 12px #383d4e;
+      background: var(--bg-base);
+      transition: background 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    #ambientCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .top-bar {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 24px 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      letter-spacing: 0.4px;
+    }
+
+    .badge-pill {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      padding: 4px 10px;
+      border-radius: 20px;
+      backdrop-filter: blur(12px);
+      font-size: 11px;
+      color: var(--text-main);
+    }
+
+    .tab-screen {
+      position: relative;
+      z-index: 10;
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 8px 24px 16px;
+      overflow-y: auto;
+    }
+
+    .tab-screen::-webkit-scrollbar {
+      width: 0px;
+    }
+
+    .tab-screen.active {
+      display: flex;
+    }
+
+    .serif-greeting {
+      font-family: "Songti SC", "Source Han Serif SC", "Noto Serif SC", Georgia, serif;
+      font-size: 22px;
+      line-height: 1.45;
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      margin-top: 4px;
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.18);
+    }
+
+    .orb-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 10px 0;
+      height: 230px;
+      cursor: pointer;
+    }
+
+    .orb-hit-area {
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      transition: transform 0.35s ease;
+    }
+
+    .orb-hit-area:active {
+      transform: scale(0.94);
+    }
+
+    .sc-title {
+      font-family: "Songti SC", Georgia, serif;
+      font-size: 16px;
+      margin-top: 128px;
+      letter-spacing: 1px;
+    }
+
+    .sc-dots {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.28);
+    }
+
+    .dot.lit {
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+    }
+
+    .pill-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .choice-pill {
+      flex: 1;
+      text-align: center;
+      padding: 9px 6px;
+      border-radius: 14px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+      font-size: 12px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      transition: all 0.25s ease;
+    }
+
+    .choice-pill.selected {
+      background: rgba(255, 255, 255, 0.24);
+      border-color: var(--accent);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+      font-weight: 600;
+    }
+
+    .micro-fallback-banner {
+      display: none;
+      padding: 9px 12px;
+      border-radius: 14px;
+      background: rgba(242, 204, 143, 0.16);
+      border: 1px solid rgba(242, 204, 143, 0.42);
+      font-size: 12px;
+      color: var(--text-main);
+      line-height: 1.45;
+      cursor: pointer;
+    }
+
+    .micro-fallback-banner.visible {
+      display: block;
+    }
+
+    .launch-btn {
+      margin-top: 4px;
+      width: 100%;
+      padding: 14px;
+      border-radius: 26px;
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      background: linear-gradient(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0.08));
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0.8px;
+      cursor: pointer;
+      backdrop-filter: blur(16px);
+      transition: transform 0.2s ease, background 0.3s ease;
+    }
+
+    .launch-btn:active {
+      transform: scale(0.97);
+    }
+
+    .bottom-nav {
+      position: relative;
+      z-index: 10;
+      margin: 0 18px 18px;
+      padding: 5px;
+      border-radius: 26px;
+      background: rgba(20, 20, 28, 0.46);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(20px);
+      display: flex;
+      justify-content: space-around;
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+
+    .bottom-nav.hidden {
+      opacity: 0;
+      transform: translateY(40px);
+      pointer-events: none;
+    }
+
+    .nav-item {
+      flex: 1;
+      text-align: center;
+      padding: 8px 0;
+      border-radius: 20px;
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .nav-item.active {
+      background: rgba(255, 255, 255, 0.16);
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    /* 跑步中全屏声学画布 (S3) */
+    .in-run-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 64px 28px 42px;
+      cursor: ns-resize;
+    }
+
+    .in-run-overlay.active {
+      display: flex;
+    }
+
+    .timer-block {
+      text-align: center;
+      transition: opacity 0.4s ease;
+    }
+
+    .timer-digits {
+      font-size: 54px;
+      font-weight: 200;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 2px;
+      opacity: 0.86;
+    }
+
+    .timer-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      letter-spacing: 1.2px;
+    }
+
+    .gesture-hud {
+      text-align: center;
+      background: rgba(0, 0, 0, 0.26);
+      border: 1px solid var(--glass-border);
+      padding: 10px 16px;
+      border-radius: 20px;
+      backdrop-filter: blur(12px);
+      font-size: 12px;
+      color: var(--text-main);
+      line-height: 1.6;
+    }
+
+    .stop-btn {
+      padding: 12px 28px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+      font-size: 13px;
+      letter-spacing: 1px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+    }
+
+    /* 跑后结算：今日频率卡片 (S5) */
+    .freq-modal {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      background: rgba(14, 15, 22, 0.84);
+      backdrop-filter: blur(24px);
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .freq-modal.active {
+      display: flex;
+    }
+
+    .freq-card {
+      background: linear-gradient(160deg, rgba(255,255,255,0.16), rgba(255,255,255,0.04));
+      border: 1px solid rgba(255,255,255,0.24);
+      border-radius: 28px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+
+    .freq-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+    }
+
+    .freq-art {
+      height: 130px;
+      margin: 14px 0;
+      border-radius: 18px;
+      background: radial-gradient(circle at 35% 40%, var(--orb-primary), var(--bg-base));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .freq-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      font-size: 13px;
+    }
+
+    .unlock-banner {
+      margin-top: 12px;
+      padding: 11px;
+      border-radius: 14px;
+      background: rgba(242, 204, 143, 0.16);
+      border: 1px solid rgba(242, 204, 143, 0.4);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    /* 通用毛玻璃卡片与设置列表 */
+    .glass-card {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      padding: 14px;
+      backdrop-filter: blur(12px);
+      margin-bottom: 10px;
+    }
+
+    .stem-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      font-size: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-size: 12px;
+    }
+
+    .setting-row:last-child {
+      border-bottom: none;
+      padding-bottom: 2px;
+    }
+
+    .setting-select {
+      background: rgba(0, 0, 0, 0.28);
+      color: var(--text-main);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      padding: 4px 8px;
+      font-size: 11px;
+      outline: none;
+    }
+
+    .toggle-switch {
+      appearance: none;
+      width: 38px;
+      height: 22px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 12px;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.25s ease;
+    }
+
+    .toggle-switch:checked {
+      background: #A3B8B0;
+    }
+
+    .toggle-switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.25s ease;
+    }
+
+    .toggle-switch:checked::after {
+      transform: translateX(16px);
+    }
+
+    /* 右侧研发调试与传感器模拟控制台 */
+    .inspector-panel {
+      width: 420px;
+      background: #181b24;
+      border: 1px solid #2b3040;
+      border-radius: 24px;
+      padding: 24px;
+      color: #e4e8f0;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    }
+
+    .inspector-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #F2CC8F;
+    }
+
+    .inspector-sub {
+      font-size: 12px;
+      color: #949db0;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .slider-box {
+      margin-bottom: 14px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #E07A5F;
+      cursor: pointer;
+    }
+
+    .preset-btns {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .mini-btn {
+      flex: 1;
+      padding: 7px 6px;
+      font-size: 12px;
+      border-radius: 10px;
+      border: 1px solid #343b4f;
+      background: #222736;
+      color: #d5dceb;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover {
+      background: #2e3548;
+    }
+
+    .meter-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #12141c;
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid #252a38;
+    }
+
+    .meter-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+    }
+
+    .meter-bar-bg {
+      height: 7px;
+      background: #232836;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .meter-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #A3B8B0, #E07A5F);
+      width: 0%;
+      transition: width 0.1s linear;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 左侧：手机端交互高保真原型 (含完整设置与习惯调校中心) -->
+  <div class="phone-frame" id="phoneFrame">
+    <canvas id="ambientCanvas" width="390" height="844"></canvas>
+
+    <!-- 顶部环境栏 -->
+    <div class="top-bar">
+      <span id="envLabel">18:45 PM · 晚霞微风 19°C</span>
+      <span class="badge-pill" id="audioStatusPill">🎧 音频待机</span>
+    </div>
+
+    <!-- TAB 1: 当下 (Flow) -->
+    <div class="tab-screen active" id="tabFlow">
+      <div>
+        <p class="serif-greeting" id="greetingText">
+          “今晚 18:45 有晚霞，<br/>出门把脑子吹空 15 分钟吧。”
+        </p>
+      </div>
+
+      <div class="orb-stage" id="orbLaunchTrigger" title="点击或长按起跑">
+        <div class="orb-hit-area">
+          <div class="sc-title" id="currentThemeTitle">《 暮色森林 · 第 3 阶 》</div>
+          <div class="sc-dots">
+            <span class="dot lit"></span>
+            <span class="dot lit"></span>
+            <span class="dot lit"></span>
+            <span class="dot"></span>
+            <span id="orbSubHint">差 1 次出门解锁远方鲸鸣</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="section-label">此刻感觉如何？（决定初始滤波器与微习惯降级保底）</div>
+        <div class="pill-row" id="moodRow">
+          <div class="choice-pill" data-mood="MESSY_MIND">🌪️ 脑子很乱</div>
+          <div class="choice-pill selected" data-mood="BREEZE">🍃 只想吹风</div>
+          <div class="choice-pill" data-mood="TIRED">🔋 疲惫倦怠</div>
+        </div>
+
+        <!-- 疲惫或深夜时浮现的微习惯保底横幅 -->
+        <div class="micro-fallback-banner" id="microBanner">
+          🌿 <strong>微习惯保底已激活</strong>：今天不用跑，下楼散步 5 分钟或窗边听雨呼吸 3 分钟也算完成本周契约（节拍阈值已自动下调至 105 SPM）。
+        </div>
+
+        <div class="section-label" style="margin-top:2px;">无压力目标时长</div>
+        <div class="pill-row" id="durationRow">
+          <div class="choice-pill" data-min="5">5m 微习惯</div>
+          <div class="choice-pill selected" data-min="15">15 分钟</div>
+          <div class="choice-pill" data-min="0">自由漫游</div>
+        </div>
+
+        <button class="launch-btn" id="startRunBtn">
+          ● 开启正念伴跑 (启动实时 4 轨合成器)
+        </button>
+      </div>
+    </div>
+
+    <!-- TAB 2: 音景陈列馆 (Soundscapes) -->
+    <div class="tab-screen" id="tabScapes">
+      <div>
+        <div class="serif-greeting" style="font-size:20px; margin-bottom:10px;">
+          正在生长的音景生态
+        </div>
+
+        <div class="glass-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong>🌲 暮色森林 (Moss & Mist)</strong>
+            <span class="badge-pill">Stage 3 / 4</span>
+          </div>
+          <div class="stem-item">
+            <span>1. 基底：松林微风与落叶白噪</span>
+            <span style="color:#A3B8B0;">● 已融合</span>
+          </div>
+          <div class="stem-item">
+            <span>2. 律动：林间溪流与木质节拍</span>
+            <span style="color:#A3B8B0;">● 已融合</span>
+          </div>
+          <div class="stem-item">
+            <span>3. 铺垫：大提琴温暖七和弦</span>
+            <span style="color:#A3B8B0;">● 已融合</span>
+          </div>
+          <div class="stem-item" style="border:none; opacity:0.65;">
+            <span>4. 点缀：远方山谷空灵鲸鸣</span>
+            <span>🔒 再出门 1 次生长</span>
+          </div>
+        </div>
+
+        <div class="section-label" style="margin: 8px 0 6px;">非运动时段 · 专注与助眠纯享模式</div>
+        <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div><strong>🌙 睡前 / 办公白噪音伴随</strong></div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">无需跑步，用已解锁音景定时专注或助眠</div>
+          </div>
+          <span class="badge-pill" id="pureSleepBtn" style="cursor:pointer;">▶ 30m 定时</span>
+        </div>
+
+        <div class="section-label" style="margin: 8px 0 6px;">更多演化主题 & 天时彩蛋</div>
+        <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div><strong>🌅 日落沙丘 (Golden Dune)</strong></div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">暖风细沙 + 手碟脉冲 · Stage 2/4</div>
+          </div>
+          <span class="badge-pill">切换</span>
+        </div>
+
+        <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div><strong>🌧️ 天时彩蛋：《雨落芭蕉》</strong></div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">真实雨天出门 10 分钟捕获 · 可叠加任意音景</div>
+          </div>
+          <span class="badge-pill">已装备</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: 印记馆 (Sanctuary) -->
+    <div class="tab-screen" id="tabSanctuary">
+      <div>
+        <div class="serif-greeting" style="font-size:20px; margin-bottom:10px;">
+          温和节律与情绪光谱
+        </div>
+
+        <div class="glass-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-size:11px; color:var(--text-muted);">弹性周节律 (永不归零 · 支持休眠护盾)</div>
+              <div style="font-size:17px; font-weight:600; margin-top:4px;" id="weeklyProgressLabel">本周已出门 3 / 3 次 💧💧💧</div>
+            </div>
+            <span class="badge-pill" id="sanctuaryStatusBadge">达成共鸣</span>
+          </div>
+          <p style="font-size:12px; color:var(--text-muted); margin-top:8px; line-height:1.5;">
+            无需每天连续打卡。本周的 3 次微风漫步已让《暮色森林》生长出大提琴和弦。
+          </p>
+        </div>
+
+        <div class="section-label" style="margin: 8px 0 6px;">月度情绪光谱瓶 (Mood Spectrum Jar)</div>
+        <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center;">
+          <div style="font-size:12px; line-height:1.5;">
+            <div>10月已收集 <strong>14 颗</strong> 情绪转化光珠</div>
+            <div style="color:var(--text-muted); font-size:11px;">86% 的出门让你从「焦躁/疲惫」转向「平静舒展」</div>
+          </div>
+          <div style="font-size:22px;">🫙✨</div>
+        </div>
+
+        <div class="section-label" style="margin: 8px 0 6px;">最近生成的声音黑胶日签</div>
+        <div class="glass-card">
+          <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted);">
+            <span>OCT 18 · 傍晚漫跑</span>
+            <span>142 SPM · 18 分钟</span>
+          </div>
+          <div style="margin-top:6px; font-size:13px;">
+            🌪️ 脑子很乱 ───► 🌊 平静舒展
+          </div>
+          <div style="margin-top:6px; font-size:11px; color:var(--accent);">
+            ▶ 点击回放当日 15 秒《暮色森林》专属混音切片
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: 完整设置与声学校准中心 (Settings & Habit Calibration) -->
+    <div class="tab-screen" id="tabSettings">
+      <div>
+        <div class="serif-greeting" style="font-size:19px; margin-bottom:10px;">
+          习惯契约与声学调校中心
+        </div>
+
+        <!-- 顶部：休眠静养模式护盾 -->
+        <div class="glass-card" style="border-color: rgba(242, 204, 143, 0.45);">
+          <div class="setting-row" style="border:none; padding:2px 0;">
+            <div>
+              <div style="font-weight:600; color:#F2CC8F;">🌿 休眠静养模式 (Gentle Pause)</div>
+              <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">生病/加班/生理期一键琥珀封存周节律，暂停催促</div>
+            </div>
+            <input type="checkbox" class="toggle-switch" id="gentlePauseToggle" />
+          </div>
+        </div>
+
+        <div class="section-label" style="margin: 6px 0 5px;">一、习惯节律与微习惯契约</div>
+        <div class="glass-card">
+          <div class="setting-row">
+            <span>每周弹性出门目标</span>
+            <select class="setting-select" id="weeklyGoalSelect">
+              <option value="2">每周 2 次 (轻盈)</option>
+              <option value="3" selected>每周 3 次 (推荐)</option>
+              <option value="4">每周 4 次 (稳健)</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <span>单次有效计入时长</span>
+            <select class="setting-select">
+              <option value="5">满 5 分钟 (零压力)</option>
+              <option value="8" selected>满 8 分钟 (标准)</option>
+              <option value="15">满 15 分钟</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <span>习惯锚点与晚霞天气提醒</span>
+            <select class="setting-select">
+              <option selected>🌇 傍晚日落前 (18:30)</option>
+              <option>🌅 晨间微风 (07:30)</option>
+              <option>🌙 晚饭散步 (20:30)</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <span>疲惫/大雨自动开启「3分钟窗边呼吸保底」</span>
+            <input type="checkbox" class="toggle-switch" checked />
+          </div>
+        </div>
+
+        <div class="section-label" style="margin: 6px 0 5px;">二、自适应音频与步频引擎校准</div>
+        <div class="glass-card">
+          <div class="setting-row">
+            <span>律动节拍触发步频阈值</span>
+            <select class="setting-select" id="cadenceThresholdSelect">
+              <option value="105">健走友好 (105 SPM)</option>
+              <option value="130" selected>标准慢跑 (130 SPM)</option>
+              <option value="145">轻快慢跑 (145 SPM)</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <span>户外安全通透 EQ (保留车铃与环境人声)</span>
+            <input type="checkbox" class="toggle-switch" id="safetyEqToggle" checked />
+          </div>
+          <div class="setting-row">
+            <span>外部播客/音乐共存伴奏模式 (MixWithOthers)</span>
+            <input type="checkbox" class="toggle-switch" id="podcastMixToggle" />
+          </div>
+          <div class="setting-row">
+            <span>里程碑五声音阶风铃提示</span>
+            <select class="setting-select">
+              <option selected>每 5 分钟</option>
+              <option>每 10 分钟</option>
+              <option>关闭风铃</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="section-label" style="margin: 6px 0 5px;">三、健康同步与隐私轨迹</div>
+        <div class="glass-card">
+          <div class="setting-row">
+            <span>同步写入 HealthKit / Health Connect 正念时间</span>
+            <input type="checkbox" class="toggle-switch" checked />
+          </div>
+          <div class="setting-row">
+            <span>跑后日签轨迹绘制方式</span>
+            <select class="setting-select">
+              <option selected>艺术发光曲线 (隐藏地图)</option>
+              <option>纯步频声波年轮 (零GPS)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 跑步中全屏声学画布 (S3) -->
+    <div class="in-run-overlay" id="inRunOverlay">
+      <div class="timer-block" id="timerBlock">
+        <div class="timer-digits" id="runTimerText">00 : 18</div>
+        <div class="timer-sub" id="runStateSub">正念慢跑共鸣中 · 双击全屏隐藏数字</div>
+      </div>
+
+      <div class="gesture-hud" id="gestureHud">
+        <div>▲▼ 上下拖动画面：调节 <strong>环境白噪 / 律动节拍</strong> (<span id="mixBalanceLabel">均衡 0%</span>)</div>
+        <div style="opacity:0.75; margin-top:2px;">当前声学状态：<span id="acousticStateBadge">FLOW_JOG (心流慢跑)</span></div>
+      </div>
+
+      <button class="stop-btn" id="finishRunBtn">
+        ◎ 结束伴跑 · 生成今日频率日签
+      </button>
+    </div>
+
+    <!-- 跑后结算：今日频率卡片 (S5) -->
+    <div class="freq-modal" id="freqModal">
+      <div class="freq-card">
+        <div class="freq-meta">
+          <span>OCT 18 · EVENING FLOW</span>
+          <span>FREQUENCY CARD #024</span>
+        </div>
+        <div class="freq-art">
+          <svg width="240" height="90" viewBox="0 0 240 90" fill="none">
+            <path d="M15 70 C60 15, 110 85, 165 30 C195 5, 215 45, 228 22" stroke="#FAF6F0" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+            <circle cx="228" cy="22" r="5" fill="#F2CC8F" />
+          </svg>
+        </div>
+        <div style="font-family:Georgia, serif; font-size:17px; margin-bottom:8px;">
+          今日频率 · 暮色森林 (Stage 4 满阶)
+        </div>
+        <div class="freq-row">
+          <span style="color:var(--text-muted);">情绪流动</span>
+          <span>🌪️ 脑子很乱 ───► 🌊 平静舒展</span>
+        </div>
+        <div class="freq-row">
+          <span style="color:var(--text-muted);">平均共鸣步频</span>
+          <span id="summarySpmText">144 SPM (心流区间)</span>
+        </div>
+        <div class="unlock-banner">
+          ✨ <strong>新声音萌芽</strong>：已完成本周出门契约，为《暮色森林》永久解锁第 4 阶图层<strong>「远方山谷鲸鸣」</strong>！
+        </div>
+        <button class="launch-btn" id="closeModalBtn" style="margin-top:14px;">
+          收入「印记馆」并返回
+        </button>
+      </div>
+    </div>
+
+    <!-- 底部四屏导航栏 (含设置调校中心) -->
+    <div class="bottom-nav" id="bottomNav">
+      <div class="nav-item active" data-tab="tabFlow">当下 Flow</div>
+      <div class="nav-item" data-tab="tabScapes">音景 Scapes</div>
+      <div class="nav-item" data-tab="tabSanctuary">印记 Log</div>
+      <div class="nav-item" data-tab="tabSettings">设置 Tune</div>
+    </div>
+  </div>
+
+  <!-- 右侧：实时传感器与 4 轨自适应音频引擎调试台 -->
+  <div class="inspector-panel">
+    <div class="inspector-title">🎛️ Flutter 音频与传感器映射验证台</div>
+    <div class="inspector-sub">
+      点击左侧「开启正念伴跑」或切换至「设置 Tune」修改步频阈值，拖动下方<strong>实时步频 (SPM)</strong> 滑块即可体验 4 轨声音滤波与习惯设置联动：
+    </div>
+
+    <!-- 实时步频滑块 -->
+    <div class="slider-box">
+      <div class="slider-header">
+        <span>🏃 传感器原始步频 (Raw Cadence)</span>
+        <strong><span id="rawSpmVal">142</span> SPM</strong>
+      </div>
+      <input type="range" id="spmSlider" min="0" max="185" value="142" />
+    </div>
+
+    <div class="preset-btns">
+      <button class="mini-btn" data-spm="0">🛑 等红绿灯 (0)</button>
+      <button class="mini-btn" data-spm="85">🚶 散步喘息 (85)</button>
+      <button class="mini-btn" data-spm="112">👟 健走 (112)</button>
+      <button class="mini-btn" data-spm="145">🏃 慢跑 (145)</button>
+    </div>
+
+    <!-- 视觉时段/天气主题切换 -->
+    <div class="slider-header" style="margin-top:8px;">
+      <span>🎨 动态时间/天气弥散色板 & 泛音测试</span>
+    </div>
+    <div class="preset-btns">
+      <button class="mini-btn" data-theme="sunset">🌇 晚霞</button>
+      <button class="mini-btn" data-theme="dawn">🌫️ 晨雾</button>
+      <button class="mini-btn" data-theme="night">🌌 深宵</button>
+      <button class="mini-btn" id="sparkleBtn">🔔 5m风铃</button>
+    </div>
+
+    <!-- 四轨实时 DSP 参数监控 -->
+    <div class="meter-grid">
+      <div class="meter-row">
+        <div style="display:flex; justify-content:space-between;">
+          <span>平滑步频 & 迟滞状态机 (触发阈值: <span id="activeThresholdText">130</span> SPM)</span>
+          <strong id="smoothSpmText">142 SPM · FLOW_JOG</strong>
+        </div>
+      </div>
+
+      <div class="meter-row">
+        <div style="display:flex; justify-content:space-between;">
+          <span>轨 1 · 基底白噪低通滤波 (Low-Pass Cutoff)</span>
+          <span id="cutoffValText">9420 Hz</span>
+        </div>
+        <div class="meter-bar-bg"><div class="meter-bar-fill" id="cutoffBar"></div></div>
+      </div>
+
+      <div class="meter-row">
+        <div style="display:flex; justify-content:space-between;">
+          <span>轨 1 · 基底环境层音量 (Ambience Gain)</span>
+          <span id="ambGainText">78%</span>
+        </div>
+        <div class="meter-bar-bg"><div class="meter-bar-fill" id="ambGainBar"></div></div>
+      </div>
+
+      <div class="meter-row">
+        <div style="display:flex; justify-content:space-between;">
+          <span>轨 2 · 温暖合成器铺底 (Pad Chord Drone)</span>
+          <span id="padGainText">68%</span>
+        </div>
+        <div class="meter-bar-bg"><div class="meter-bar-fill" id="padGainBar"></div></div>
+      </div>
+
+      <div class="meter-row">
+        <div style="display:flex; justify-content:space-between;">
+          <span>轨 3 · 步频同步律动节拍 (Pulse Gain & BPM)</span>
+          <span id="pulseGainText">74% (1.00x)</span>
+        </div>
+        <div class="meter-bar-bg"><div class="meter-bar-fill" id="pulseGainBar"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PALETTES = {
+      sunset: {
+        base: '#2D2638', orbA: '#E07A5F', orbB: '#F2CC8F',
+        env: '18:45 PM · 晚霞微风 19°C',
+        greeting: '“今晚 18:45 有晚霞，<br/>出门把脑子吹空 15 分钟吧。”'
+      },
+      dawn: {
+        base: '#23332F', orbA: '#7FA396', orbB: '#C9D6D3',
+        env: '06:30 AM · 晨雾微凉 15°C',
+        greeting: '“林间晨雾还没散尽，<br/>去收集今天的第一口新鲜空气吧。”'
+      },
+      night: {
+        base: '#141B29', orbA: '#2B4C7E', orbB: '#7C98B3',
+        env: '21:40 PM · 静谧星夜 17°C',
+        greeting: '“白天的喧嚣已经落幕，<br/>在晚风里把步子放慢一点。”'
+      },
+      pause: {
+        base: '#2C221E', orbA: '#C89D7C', orbB: '#F3D5B5',
+        env: '🌿 休眠静养护盾开启中',
+        greeting: '“好好休息也是正念的一部分，<br/>你的音景与周节律已琥珀封存。”'
+      }
+    };
+
+    let currentPalette = PALETTES.sunset;
+    const canvas = document.getElementById('ambientCanvas');
+    const ctx = canvas.getContext('2d');
+    let phase = 0;
+
+    // 传感器、设置与音频引擎核心状态
+    let isRunning = false;
+    let rawSpm = 142;
+    let smoothedSpm = 142;
+    let enterSpmThreshold = 130;
+    let motionState = 'FLOW_JOG';
+    let mixBalance = 0;
+    let runSeconds = 18;
+    let podcastMixMode = false;
+
+    function renderCanvas() {
+      phase += 0.015 + (smoothedSpm / 180) * 0.035;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = currentPalette.base;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const centerY = isRunning ? 380 : 320;
+      const baseRadius = isRunning ? 125 : 84;
+      const breathOffset = Math.sin(phase) * (isRunning ? 18 : 8);
+
+      for (let i = 1; i <= 3; i++) {
+        const r = baseRadius + i * 26 + Math.sin(phase - i * 0.8) * 10;
+        ctx.beginPath();
+        ctx.arc(195, centerY, r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(250, 246, 240, ${0.14 / i})`;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      const gradA = ctx.createRadialGradient(
+        195 + Math.cos(phase * 0.7) * 16,
+        centerY + Math.sin(phase * 0.5) * 16,
+        10,
+        195,
+        centerY,
+        baseRadius + breathOffset + 45
+      );
+      gradA.addColorStop(0, currentPalette.orbB);
+      gradA.addColorStop(0.5, currentPalette.orbA);
+      gradA.addColorStop(1, 'rgba(0,0,0,0)');
+
+      ctx.fillStyle = gradA;
+      ctx.beginPath();
+      ctx.arc(195, centerY, baseRadius + breathOffset + 45, 0, Math.PI * 2);
+      ctx.fill();
+
+      requestAnimationFrame(renderCanvas);
+    }
+    renderCanvas();
+
+    // Web Audio API 实时四轨自适应合成器
+    let audioCtx = null;
+    let ambGainNode = null;
+    let ambFilterNode = null;
+    let padGainNode = null;
+    let pulseGainNode = null;
+
+    function initWebAudio() {
+      if (audioCtx) return;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContextClass();
+
+      const bufferSize = audioCtx.sampleRate * 3;
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+        b6 = white * 0.115926;
+      }
+      const whiteNoise = audioCtx.createBufferSource();
+      whiteNoise.buffer = noiseBuffer;
+      whiteNoise.loop = true;
+
+      ambFilterNode = audioCtx.createBiquadFilter();
+      ambFilterNode.type = 'lowpass';
+      ambFilterNode.frequency.value = 1200;
+
+      ambGainNode = audioCtx.createGain();
+      ambGainNode.gain.value = 0.01;
+
+      whiteNoise.connect(ambFilterNode);
+      ambFilterNode.connect(ambGainNode);
+      ambGainNode.connect(audioCtx.destination);
+      whiteNoise.start();
+
+      padGainNode = audioCtx.createGain();
+      padGainNode.gain.value = 0.01;
+      const padFilter = audioCtx.createBiquadFilter();
+      padFilter.type = 'lowpass';
+      padFilter.frequency.value = 900;
+      padFilter.connect(padGainNode);
+      padGainNode.connect(audioCtx.destination);
+
+      [130.81, 196.00, 246.94, 293.66].forEach((freq) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const oscGain = audioCtx.createGain();
+        oscGain.gain.value = 0.06;
+        osc.connect(oscGain);
+        oscGain.connect(padFilter);
+        osc.start();
+      });
+
+      pulseGainNode = audioCtx.createGain();
+      pulseGainNode.gain.value = 0.5;
+      pulseGainNode.connect(audioCtx.destination);
+
+      scheduleNextPulseBeat();
+    }
+
+    function scheduleNextPulseBeat() {
+      if (!audioCtx) return;
+      if (isRunning && motionState === 'FLOW_JOG') {
+        playSoftWoodblock();
+      }
+      const effectiveSpm = Math.max(95, smoothedSpm);
+      const intervalMs = (60 / (effectiveSpm * 0.5)) * 1000;
+      setTimeout(scheduleNextPulseBeat, intervalMs);
+    }
+
+    function playSoftWoodblock() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.09);
+
+      const pulseLevel = Math.min(1, Math.max(0.05, 0.25 + mixBalance * 0.15));
+      gain.gain.setValueAtTime(pulseLevel, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+      osc.connect(gain);
+      gain.connect(pulseGainNode);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    }
+
+    function triggerPentatonicSparkle() {
+      if (!audioCtx) initWebAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      [523.25, 659.25, 783.99, 987.77, 1174.66].forEach((freq, idx) => {
+        const now = audioCtx.currentTime + idx * 0.14;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.8);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 1.85);
+      });
+    }
+
+    // 20Hz 传感器防抖滤波与音频参数实时映射
+    setInterval(() => {
+      const alpha = rawSpm >= smoothedSpm ? 0.12 : 0.04;
+      smoothedSpm = smoothedSpm + alpha * (rawSpm - smoothedSpm);
+
+      const exitThreshold = enterSpmThreshold - 16;
+      if (smoothedSpm < 38) {
+        motionState = 'STILL';
+      } else if (motionState === 'FLOW_JOG') {
+        if (smoothedSpm < exitThreshold) motionState = 'STROLL';
+      } else {
+        if (smoothedSpm >= enterSpmThreshold) motionState = 'FLOW_JOG';
+        else motionState = 'STROLL';
+      }
+
+      const intensity = Math.max(0, Math.min(1, (smoothedSpm - 35) / (175 - 35)));
+      const cutoffHz = Math.round(420 * Math.pow(14000 / 420, intensity));
+      const ambGain = Math.max(0.25, Math.min(1.0, 0.72 - 0.22 * mixBalance + 0.15 * intensity));
+      const padGain = podcastMixMode ? 0.15 : 0.65;
+      const pulseGain = motionState === 'FLOW_JOG'
+        ? Math.min(1, ((smoothedSpm - exitThreshold + 10) / 45) * (0.75 + 0.25 * mixBalance))
+        : 0;
+      const playbackRate = (Math.max(60, smoothedSpm * 0.5) / 72.5).toFixed(2);
+
+      if (audioCtx && isRunning) {
+        ambFilterNode.frequency.setTargetAtTime(cutoffHz, audioCtx.currentTime, 0.1);
+        ambGainNode.gain.setTargetAtTime(ambGain * 0.35, audioCtx.currentTime, 0.1);
+        padGainNode.gain.setTargetAtTime(padGain * 0.4, audioCtx.currentTime, 0.2);
+      }
+
+      document.getElementById('smoothSpmText').textContent = `${Math.round(smoothedSpm)} SPM · ${motionState}`;
+      document.getElementById('cutoffValText').textContent = `${cutoffHz} Hz`;
+      document.getElementById('cutoffBar').style.width = `${(cutoffHz / 14000) * 100}%`;
+      document.getElementById('ambGainText').textContent = `${Math.round(ambGain * 100)}%`;
+      document.getElementById('ambGainBar').style.width = `${ambGain * 100}%`;
+      document.getElementById('padGainText').textContent = `${Math.round(padGain * 100)}%`;
+      document.getElementById('padGainBar').style.width = `${padGain * 100}%`;
+      document.getElementById('pulseGainText').textContent = `${Math.round(pulseGain * 100)}% (${playbackRate}x)`;
+      document.getElementById('pulseGainBar').style.width = `${pulseGain * 100}%`;
+
+      const stateBadge = document.getElementById('acousticStateBadge');
+      const runSub = document.getElementById('runStateSub');
+      if (motionState === 'STILL') {
+        stateBadge.textContent = 'STILL (驻足等红灯 · 低通滤波包裹)';
+        runSub.textContent = '🍃 正在驻足休息？慢慢呼吸就好';
+      } else if (motionState === 'STROLL') {
+        stateBadge.textContent = 'STROLL (漫步喘息 · 柔和环境铺底)';
+        runSub.textContent = '🌿 漫步热身中 · 迈开步伐即可唤醒节拍';
+      } else {
+        stateBadge.textContent = 'FLOW_JOG (心流共鸣 · 4轨全频绽放)';
+        runSub.textContent = '✨ 身体正在演奏《暮色森林》';
+      }
+    }, 50);
+
+    setInterval(() => {
+      if (!isRunning) return;
+      runSeconds++;
+      const mins = String(Math.floor(runSeconds / 60)).padStart(2, '0');
+      const secs = String(runSeconds % 60).padStart(2, '0');
+      document.getElementById('runTimerText').textContent = `${mins} : ${secs}`;
+    }, 1000);
+
+    // 起跑与结束交互
+    function startRunSession() {
+      initWebAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      isRunning = true;
+      document.getElementById('inRunOverlay').classList.add('active');
+      document.getElementById('bottomNav').classList.add('hidden');
+      document.getElementById('audioStatusPill').textContent = '🎵 4轨合成运行中';
+      triggerPentatonicSparkle();
+    }
+
+    document.getElementById('startRunBtn').addEventListener('click', startRunSession);
+    document.getElementById('orbLaunchTrigger').addEventListener('click', startRunSession);
+
+    document.getElementById('finishRunBtn').addEventListener('click', () => {
+      isRunning = false;
+      if (audioCtx && ambGainNode && padGainNode) {
+        ambGainNode.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.4);
+        padGainNode.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.4);
+      }
+      triggerPentatonicSparkle();
+      document.getElementById('inRunOverlay').classList.remove('active');
+      document.getElementById('summarySpmText').textContent = `${Math.round(smoothedSpm)} SPM (心流区间)`;
+      document.getElementById('freqModal').classList.add('active');
+      document.getElementById('audioStatusPill').textContent = '🎧 音频待机';
+    });
+
+    document.getElementById('closeModalBtn').addEventListener('click', () => {
+      document.getElementById('freqModal').classList.remove('active');
+      document.getElementById('bottomNav').classList.remove('hidden');
+    });
+
+    // 双击无数字模式 & 上下滑动调节混音
+    const inRunOverlay = document.getElementById('inRunOverlay');
+    inRunOverlay.addEventListener('dblclick', () => {
+      const tb = document.getElementById('timerBlock');
+      tb.style.opacity = tb.style.opacity === '0' ? '1' : '0';
+    });
+
+    let dragStartY = null;
+    inRunOverlay.addEventListener('mousedown', (e) => { dragStartY = e.clientY; });
+    window.addEventListener('mousemove', (e) => {
+      if (dragStartY === null || !isRunning) return;
+      const dy = dragStartY - e.clientY;
+      mixBalance = Math.max(-1, Math.min(1, mixBalance + dy * 0.005));
+      dragStartY = e.clientY;
+      const pct = Math.round(mixBalance * 100);
+      document.getElementById('mixBalanceLabel').textContent =
+        pct > 10 ? `偏重律动 +${pct}%` : pct < -10 ? `偏重白噪 ${pct}%` : '均衡 0%';
+    });
+    window.addEventListener('mouseup', () => { dragStartY = null; });
+
+    // 四屏 Tab 切换
+    document.querySelectorAll('.nav-item').forEach((item) => {
+      item.addEventListener('click', () => {
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        document.querySelectorAll('.tab-screen').forEach(s => s.classList.remove('active'));
+        item.classList.add('active');
+        document.getElementById(item.dataset.tab).classList.add('active');
+      });
+    });
+
+    // 情绪选择与微习惯降级保底联动
+    const moodRow = document.getElementById('moodRow');
+    moodRow.querySelectorAll('.choice-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        moodRow.querySelectorAll('.choice-pill').forEach(p => p.classList.remove('selected'));
+        pill.classList.add('selected');
+        const mood = pill.dataset.mood;
+        const banner = document.getElementById('microBanner');
+        if (mood === 'TIRED') {
+          banner.classList.add('visible');
+          enterSpmThreshold = 105;
+          document.getElementById('activeThresholdText').textContent = '105';
+          document.getElementById('cadenceThresholdSelect').value = '105';
+        } else {
+          banner.classList.remove('visible');
+          enterSpmThreshold = 130;
+          document.getElementById('activeThresholdText').textContent = '130';
+          document.getElementById('cadenceThresholdSelect').value = '130';
+        }
+      });
+    });
+
+    const durationRow = document.getElementById('durationRow');
+    durationRow.querySelectorAll('.choice-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        durationRow.querySelectorAll('.choice-pill').forEach(p => p.classList.remove('selected'));
+        pill.classList.add('selected');
+      });
+    });
+
+    // 设置中心控件与全局状态实时联动
+    document.getElementById('gentlePauseToggle').addEventListener('change', (e) => {
+      if (e.target.checked) {
+        currentPalette = PALETTES.pause;
+        document.getElementById('envLabel').textContent = currentPalette.env;
+        document.getElementById('greetingText').innerHTML = currentPalette.greeting;
+        document.getElementById('sanctuaryStatusBadge').textContent = '琥珀封存中';
+      } else {
+        currentPalette = PALETTES.sunset;
+        document.getElementById('envLabel').textContent = currentPalette.env;
+        document.getElementById('greetingText').innerHTML = currentPalette.greeting;
+        document.getElementById('sanctuaryStatusBadge').textContent = '达成共鸣';
+      }
+    });
+
+    document.getElementById('cadenceThresholdSelect').addEventListener('change', (e) => {
+      enterSpmThreshold = Number(e.target.value);
+      document.getElementById('activeThresholdText').textContent = enterSpmThreshold;
+    });
+
+    document.getElementById('weeklyGoalSelect').addEventListener('change', (e) => {
+      const g = e.target.value;
+      document.getElementById('weeklyProgressLabel').textContent = `本周已出门 3 / ${g} 次 💧`;
+    });
+
+    document.getElementById('podcastMixToggle').addEventListener('change', (e) => {
+      podcastMixMode = e.target.checked;
+    });
+
+    // 右侧调试台控件绑定
+    const spmSlider = document.getElementById('spmSlider');
+    spmSlider.addEventListener('input', (e) => {
+      rawSpm = Number(e.target.value);
+      document.getElementById('rawSpmVal').textContent = rawSpm;
+    });
+
+    document.querySelectorAll('[data-spm]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        rawSpm = Number(btn.dataset.spm);
+        spmSlider.value = rawSpm;
+        document.getElementById('rawSpmVal').textContent = rawSpm;
+      });
+    });
+
+    document.getElementById('sparkleBtn').addEventListener('click', triggerPentatonicSparkle);
+
+    document.querySelectorAll('[data-theme]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentPalette = PALETTES[btn.dataset.theme];
+        document.getElementById('envLabel').textContent = currentPalette.env;
+        document.getElementById('greetingText').innerHTML = currentPalette.greeting;
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+name: mindful_run
+description: Boutique adaptive soundscape mindful running & habit-building app.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # 1. 状态管理与依赖注入
+  flutter_riverpod: ^2.6.1
+
+  # 2. 视觉、动效与图标
+  flutter_animate: ^4.5.2
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  shaders:
+    - shaders/mesh_orb.frag
