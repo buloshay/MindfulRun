@@ -276,6 +276,7 @@ void main() {
       expect(saveResult, isNotNull);
       expect(saveResult!.savedRecord.note, contains('暮色森林'));
       expect(saveResult.progress.totalSessionCount, 1);
+      expect(saveResult.newlyUnlockedEasterEggs, isNotNull);
 
       // 状态机重置至待机态
       expect(sessionNotifier.state.step, FlowStep.idle);

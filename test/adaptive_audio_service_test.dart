@@ -4,6 +4,7 @@ import 'package:mindful_run/features/audio_engine/application/adaptive_audio_ser
 import 'package:mindful_run/features/audio_engine/data/soundscape_catalog.dart';
 import 'package:mindful_run/features/audio_engine/domain/audio_stem_targets.dart';
 import 'package:mindful_run/features/flow_runner/application/cadence_filter.dart';
+import 'package:mindful_run/features/settings/domain/user_settings_model.dart';
 
 void main() {
   group('ProgrammaticSynthesizerBackend (离线程序化音频合成器)', () {
@@ -130,6 +131,23 @@ void main() {
 
       await service.setSoundscapeTheme(SoundscapeTheme.goldenDune);
       expect(service.currentTheme.id, 'golden_dune');
+    });
+
+    test('同步用户偏好设定至 CadenceFilter 参数', () {
+      expect(service.filter.configuredEnterSpm, 130.0);
+      const customSettings = UserSettingsModel(
+        cadencePreset: CadencePreset.briskRun, // 145 SPM
+        slowDownGraceSeconds: 8,
+        milestoneChimeMinutes: 10,
+        mixWithExternalAudio: true,
+        calmHeartRateThreshold: 155,
+      );
+      service.syncWithUserSettings(customSettings);
+      expect(service.filter.configuredEnterSpm, 145.0);
+      expect(service.filter.stillGraceSeconds, 8.0);
+      expect(service.filter.milestoneIntervalMinutes, 10);
+      expect(service.filter.mixWithExternalAudio, isTrue);
+      expect(service.filter.calmHeartRateThreshold, 155);
     });
   });
 

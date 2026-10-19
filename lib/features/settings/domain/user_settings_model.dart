@@ -167,4 +167,102 @@ class UserSettingsModel {
       initialSeedDate: initialSeedDate ?? this.initialSeedDate,
     );
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'weeklyGoalCount': weeklyGoalCount,
+      'minValidDurationMinutes': minValidDurationMinutes,
+      'habitAnchorTime': habitAnchorTime,
+      'habitAnchorLabel': habitAnchorLabel,
+      'smartWeatherNudgeEnabled': smartWeatherNudgeEnabled,
+      'microFallbackEnabled': microFallbackEnabled,
+      'isGentlePauseActive': isGentlePauseActive,
+      'gentlePauseDays': gentlePauseDays,
+      'gentlePauseUntil': gentlePauseUntil?.toIso8601String(),
+      'cadencePreset': cadencePreset.name,
+      'customEnterSpm': customEnterSpm,
+      'slowDownGraceSeconds': slowDownGraceSeconds,
+      'outdoorSafetyEqEnabled': outdoorSafetyEqEnabled,
+      'milestoneChimeMinutes': milestoneChimeMinutes,
+      'mixWithExternalAudio': mixWithExternalAudio,
+      'cachedThemeCount': cachedThemeCount,
+      'sanctuaryTimerDefaultMinutes': sanctuaryTimerDefaultMinutes,
+      'syncHealthKitMindful': syncHealthKitMindful,
+      'calmHeartRateThreshold': calmHeartRateThreshold,
+      'trajectoryStyle': trajectoryStyle.name,
+      'autoDynamicPalette': autoDynamicPalette,
+      'lockedPaletteId': lockedPaletteId,
+      'hapticsIntensity': hapticsIntensity,
+      'autoZeroUiSeconds': autoZeroUiSeconds,
+      'powerSavingShaderMode': powerSavingShaderMode,
+      'cloudBackupEnabled': cloudBackupEnabled,
+      'isPlusMember': isPlusMember,
+      'selectedInitialIntention': selectedInitialIntention,
+      'isOnboardingCompleted': isOnboardingCompleted,
+      'initialSeedDate': initialSeedDate?.toIso8601String(),
+    };
+  }
+
+  factory UserSettingsModel.fromJson(Map<String, dynamic> json) {
+    CadencePreset preset = CadencePreset.standardJog;
+    if (json['cadencePreset'] != null) {
+      preset = CadencePreset.values.firstWhere(
+        (e) => e.name == json['cadencePreset'],
+        orElse: () => CadencePreset.standardJog,
+      );
+    }
+
+    TrajectoryStyle style = TrajectoryStyle.artisticCurve;
+    if (json['trajectoryStyle'] != null) {
+      style = TrajectoryStyle.values.firstWhere(
+        (e) => e.name == json['trajectoryStyle'],
+        orElse: () => TrajectoryStyle.artisticCurve,
+      );
+    }
+
+    DateTime? pauseUntil;
+    if (json['gentlePauseUntil'] != null) {
+      pauseUntil = DateTime.tryParse(json['gentlePauseUntil'] as String);
+    }
+
+    DateTime? seedDate;
+    if (json['initialSeedDate'] != null) {
+      seedDate = DateTime.tryParse(json['initialSeedDate'] as String);
+    }
+
+    return UserSettingsModel(
+      weeklyGoalCount: (json['weeklyGoalCount'] as num?)?.toInt() ?? 3,
+      minValidDurationMinutes: (json['minValidDurationMinutes'] as num?)?.toInt() ?? 8,
+      habitAnchorTime: (json['habitAnchorTime'] as String?) ?? '18:30',
+      habitAnchorLabel: (json['habitAnchorLabel'] as String?) ?? '下班日落时',
+      smartWeatherNudgeEnabled: (json['smartWeatherNudgeEnabled'] as bool?) ?? true,
+      microFallbackEnabled: (json['microFallbackEnabled'] as bool?) ?? true,
+      isGentlePauseActive: (json['isGentlePauseActive'] as bool?) ?? false,
+      gentlePauseDays: (json['gentlePauseDays'] as num?)?.toInt() ?? 7,
+      gentlePauseUntil: pauseUntil,
+      cadencePreset: preset,
+      customEnterSpm: (json['customEnterSpm'] as num?)?.toDouble() ?? 130.0,
+      slowDownGraceSeconds: (json['slowDownGraceSeconds'] as num?)?.toInt() ?? 5,
+      outdoorSafetyEqEnabled: (json['outdoorSafetyEqEnabled'] as bool?) ?? true,
+      milestoneChimeMinutes: (json['milestoneChimeMinutes'] as num?)?.toInt() ?? 5,
+      mixWithExternalAudio: (json['mixWithExternalAudio'] as bool?) ?? false,
+      cachedThemeCount: (json['cachedThemeCount'] as num?)?.toInt() ?? 3,
+      sanctuaryTimerDefaultMinutes:
+          (json['sanctuaryTimerDefaultMinutes'] as num?)?.toInt() ?? 30,
+      syncHealthKitMindful: (json['syncHealthKitMindful'] as bool?) ?? true,
+      calmHeartRateThreshold: (json['calmHeartRateThreshold'] as num?)?.toInt() ?? 165,
+      trajectoryStyle: style,
+      autoDynamicPalette: (json['autoDynamicPalette'] as bool?) ?? true,
+      lockedPaletteId: (json['lockedPaletteId'] as String?) ?? 'sunset',
+      hapticsIntensity: (json['hapticsIntensity'] as num?)?.toDouble() ?? 0.8,
+      autoZeroUiSeconds: (json['autoZeroUiSeconds'] as num?)?.toInt() ?? 30,
+      powerSavingShaderMode: (json['powerSavingShaderMode'] as String?) ?? 'adaptive',
+      cloudBackupEnabled: (json['cloudBackupEnabled'] as bool?) ?? true,
+      isPlusMember: (json['isPlusMember'] as bool?) ?? false,
+      selectedInitialIntention:
+          (json['selectedInitialIntention'] as String?) ?? '清空大脑杂音',
+      isOnboardingCompleted: (json['isOnboardingCompleted'] as bool?) ?? true,
+      initialSeedDate: seedDate,
+    );
+  }
 }

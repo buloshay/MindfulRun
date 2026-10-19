@@ -596,7 +596,13 @@ class _FlowHomeScreenState extends ConsumerState<FlowHomeScreen>
 
   /// 目标时长选择器
   Widget _buildDurationSelector(FlowSessionState state, PaletteToken palette) {
+    final now = DateTime.now();
+    final isLateNight = (now.hour == 22 && now.minute >= 30) || now.hour >= 23 || now.hour < 5;
+    final isRain = palette.id == 'rain';
+    final showIndoorBreathing = isRain || isLateNight;
+
     final durations = [
+      if (showIndoorBreathing) (3, '🍃 窗边呼吸 3 min'),
       (10, '10 min'),
       (15, '15 min'),
       (0, '自由跑'),
@@ -610,50 +616,55 @@ class _FlowHomeScreenState extends ConsumerState<FlowHomeScreen>
           style: TypographyTokens.sectionHeader(palette.accentText),
         ),
         const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: palette.accentText.withOpacity(0.06),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: palette.accentText.withOpacity(0.1),
+        Flexible(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: BoxDecoration(
+              color: palette.accentText.withOpacity(0.06),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: palette.accentText.withOpacity(0.1),
+              ),
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: durations.map((d) {
-              final isSelected = d.$1 == 0
-                  ? state.targetDurationMinutes == null
-                  : state.targetDurationMinutes == d.$1;
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: durations.map((d) {
+                  final isSelected = d.$1 == 0
+                      ? state.targetDurationMinutes == null
+                      : state.targetDurationMinutes == d.$1;
 
-              return GestureDetector(
-                onTap: () {
-                  ref.read(flowSessionProvider.notifier).selectDuration(d.$1);
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? palette.isDark
-                            ? Colors.white.withOpacity(0.18)
-                            : Colors.black.withOpacity(0.12)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    d.$2,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                return GestureDetector(
+                  onTap: () {
+                    ref.read(flowSessionProvider.notifier).selectDuration(d.$1);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    decoration: BoxDecoration(
                       color: isSelected
-                          ? palette.accentText
-                          : palette.accentText.withOpacity(0.6),
+                          ? palette.isDark
+                              ? Colors.white.withOpacity(0.18)
+                              : Colors.black.withOpacity(0.12)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      d.$2,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                        color: isSelected
+                            ? palette.accentText
+                            : palette.accentText.withOpacity(0.6),
+                      ),
                     ),
                   ),
-                ),
-              );
-            }).toList(),
+                );
+              }).toList(),
+              ),
+            ),
           ),
         ),
       ],

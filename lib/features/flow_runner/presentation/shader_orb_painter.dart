@@ -36,20 +36,20 @@ class _ShaderOrbWidgetState extends State<ShaderOrbWidget> with SingleTickerProv
   late final Ticker _ticker;
   double _elapsedTime = 0.0;
   Duration _lastElapsed = Duration.zero;
+  final ValueNotifier<double> _timeNotifier = ValueNotifier<double>(0.0);
 
   @override
   void initState() {
     super.initState();
     _loadShader();
 
-    // 60/120fps 高精度屏幕刷新节拍器
+    // 60/120fps 高精度屏幕刷新节拍器 (直接更新 ValueNotifier 驱动 CustomPainter repaint，不触发 setState 重新 build)
     _ticker = createTicker((elapsed) {
       final delta = (elapsed - _lastElapsed).inMicroseconds / 1000000.0;
       _lastElapsed = elapsed;
       if (delta > 0 && delta < 0.1) {
-        setState(() {
-          _elapsedTime += delta;
-        });
+        _elapsedTime += delta;
+        _timeNotifier.value = _elapsedTime;
       }
     });
     _ticker.start();
@@ -71,22 +71,26 @@ class _ShaderOrbWidgetState extends State<ShaderOrbWidget> with SingleTickerProv
   @override
   void dispose() {
     _ticker.dispose();
+    _timeNotifier.dispose();
     _shader?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size(
-        widget.width ?? double.infinity,
-        widget.height ?? double.infinity,
-      ),
-      painter: ShaderOrbPainter(
-        shader: _shader,
-        palette: widget.palette,
-        time: _elapsedTime,
-        intensity: widget.intensity,
+    return RepaintBoundary(
+      child: CustomPaint(
+        size: Size(
+          widget.width ?? double.infinity,
+          widget.height ?? double.infinity,
+        ),
+        painter: ShaderOrbPainter(
+          shader: _shader,
+          palette: widget.palette,
+          timeNotifier: _timeNotifier,
+          time: _elapsedTime,
+          intensity: widget.intensity,
+        ),
       ),
     );
   }
@@ -97,14 +101,18 @@ class ShaderOrbPainter extends CustomPainter {
   final ui.FragmentShader? shader;
   final PaletteToken palette;
   final double time;
+  final ValueNotifier<double>? timeNotifier;
   final double intensity;
 
   ShaderOrbPainter({
     required this.shader,
     required this.palette,
-    required this.time,
+    this.time = 0.0,
+    this.timeNotifier,
     required this.intensity,
-  });
+  }) : super(repaint: timeNotifier);
+
+  double get currentTime => timeNotifier?.value ?? time;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -119,13 +127,14 @@ class ShaderOrbPainter extends CustomPainter {
 
   void _paintWithShader(Canvas canvas, Size size) {
     final s = shader!;
+    final t = currentTime;
 
     // Uniform 0, 1: uSize (vec2)
     s.setFloat(0, size.width);
     s.setFloat(1, size.height);
 
     // Uniform 2: uTime (float)
-    s.setFloat(2, time);
+    s.setFloat(2, t);
 
     // Uniform 3: uIntensity (float)
     s.setFloat(3, intensity.clamp(0.0, 1.0));
@@ -151,6 +160,7 @@ class ShaderOrbPainter extends CustomPainter {
 
   /// 当 Shader 未就绪或在非 GPU 离线环境时的 60fps 拟真流体呼吸备选绘制器
   void _paintProceduralFallback(Canvas canvas, Size size) {
+    final t = currentTime;
     final rect = Rect.fromLTWH(0, 0, size.width, size.height);
     final center = Offset(size.width * 0.5, size.height * 0.44);
     final baseRadius = math.min(size.width, size.height) * 0.38;
@@ -159,7 +169,7 @@ class ShaderOrbPainter extends CustomPainter {
     canvas.drawRect(rect, Paint()..color = palette.baseColor);
 
     // 2. 6秒自然呼吸正弦波动
-    final breath = math.sin(time * (2 * math.pi / 6.0)) * 0.08;
+    final breath = math.sin(t * (2 * math.pi / 6.0)) * 0.08;
     final dynamicRadius = baseRadius * (1.0 + breath + intensity * 0.2);
 
     // 3. 外层次级光晕 (Secondary Mist)
@@ -191,7 +201,7 @@ class ShaderOrbPainter extends CustomPainter {
     // 5. 声波呼吸涟漪环 (Ripples)
     const rippleCount = 3;
     for (int i = 0; i < rippleCount; i++) {
-      final phase = (time * 0.35 + i * (1.0 / rippleCount)) % 1.0;
+      final phase = (t * 0.35 + i * (1.0 / rippleCount)) % 1.0;
       final ringRadius = dynamicRadius * (0.6 + phase * 0.7);
       final ringOpacity = (1.0 - phase) * (0.25 + intensity * 0.35);
 

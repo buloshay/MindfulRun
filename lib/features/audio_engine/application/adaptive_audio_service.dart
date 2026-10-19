@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 import '../../flow_runner/application/cadence_filter.dart';
+import '../../settings/application/user_settings_notifier.dart';
+import '../../settings/domain/user_settings_model.dart';
 import '../data/soundscape_catalog.dart';
 import '../domain/audio_stem_targets.dart';
 
@@ -211,6 +213,13 @@ class SoLoudAudioBackend implements AudioBackend {
       ProgrammaticSynthesizerBackend();
   bool _useFallback = false;
 
+  // Epsilon 差值过滤缓存 (降低 20Hz 下冗余 FFI 桥接调用)
+  double _lastAmbienceGain = -1.0;
+  double _lastAmbienceCutoffHz = -1.0;
+  double _lastPadGain = -1.0;
+  double _lastPulseGain = -1.0;
+  double _lastPulseRate = -1.0;
+
   @override
   bool get isFallback => _useFallback;
 
@@ -271,7 +280,7 @@ class SoLoudAudioBackend implements AudioBackend {
       }
 
       if (_pulseSource != null) {
-        _pulseHandle = await _soLoud.play(_pulseSource!, looping: true);
+        _pulseHandle = await _soLoud.play(_pulseSource!, volume: 0.0, looping: true);
         if (_pulseHandle != null) {
           _soLoud.setVolume(_pulseHandle!, 0.0);
         }
@@ -321,6 +330,11 @@ class SoLoudAudioBackend implements AudioBackend {
       return;
     }
     _active = false;
+    _lastAmbienceGain = -1.0;
+    _lastAmbienceCutoffHz = -1.0;
+    _lastPadGain = -1.0;
+    _lastPulseGain = -1.0;
+    _lastPulseRate = -1.0;
     if (_ambienceHandle != null) {
       await _soLoud.stop(_ambienceHandle!);
       _ambienceHandle = null;
@@ -343,24 +357,39 @@ class SoLoudAudioBackend implements AudioBackend {
     }
 
     try {
-      // 1. 轨道 1: Ambience 增益与低通截止频率 (420Hz ~ 16kHz)
+      // 1. 轨道 1: Ambience 增益与低通截止频率 (420Hz ~ 16kHz) 带 Epsilon 门限过滤
       if (_ambienceHandle != null && _soLoud.getIsValidVoiceHandle(_ambienceHandle!)) {
-        _soLoud.setVolume(_ambienceHandle!, targets.ambienceGain);
+        if ((targets.ambienceGain - _lastAmbienceGain).abs() >= 0.005) {
+          _soLoud.setVolume(_ambienceHandle!, targets.ambienceGain);
+          _lastAmbienceGain = targets.ambienceGain;
+        }
       }
       if (_soLoud.filters.biquadResonantFilter.isActive) {
-        _soLoud.filters.biquadResonantFilter.frequency.value =
-            targets.ambienceCutoffHz.clamp(10.0, 16000.0);
+        final targetCutoff = targets.ambienceCutoffHz.clamp(10.0, 16000.0);
+        if ((targetCutoff - _lastAmbienceCutoffHz).abs() >= 5.0) {
+          _soLoud.filters.biquadResonantFilter.frequency.value = targetCutoff;
+          _lastAmbienceCutoffHz = targetCutoff;
+        }
       }
 
       // 2. 轨道 2: Pad 增益
       if (_padHandle != null && _soLoud.getIsValidVoiceHandle(_padHandle!)) {
-        _soLoud.setVolume(_padHandle!, targets.padGain);
+        if ((targets.padGain - _lastPadGain).abs() >= 0.005) {
+          _soLoud.setVolume(_padHandle!, targets.padGain);
+          _lastPadGain = targets.padGain;
+        }
       }
 
       // 3. 轨道 3: Pulse 增益与半倍频变速
       if (_pulseHandle != null && _soLoud.getIsValidVoiceHandle(_pulseHandle!)) {
-        _soLoud.setVolume(_pulseHandle!, targets.pulseGain);
-        _soLoud.setRelativePlaySpeed(_pulseHandle!, targets.pulsePlaybackRate);
+        if ((targets.pulseGain - _lastPulseGain).abs() >= 0.005) {
+          _soLoud.setVolume(_pulseHandle!, targets.pulseGain);
+          _lastPulseGain = targets.pulseGain;
+        }
+        if ((targets.pulsePlaybackRate - _lastPulseRate).abs() >= 0.01) {
+          _soLoud.setRelativePlaySpeed(_pulseHandle!, targets.pulsePlaybackRate);
+          _lastPulseRate = targets.pulsePlaybackRate;
+        }
       }
 
       // 4. 轨道 4: 触发点缀
@@ -644,6 +673,18 @@ class AdaptiveAudioService extends ChangeNotifier {
     await triggerSparkle();
   }
 
+  /// 同步用户偏好设定至步频滤波与音频参数
+  void syncWithUserSettings(UserSettingsModel settings) {
+    _filter.configuredEnterSpm = settings.effectiveEnterSpm;
+    _filter.stillGraceSeconds = settings.slowDownGraceSeconds.toDouble();
+    _filter.milestoneIntervalMinutes = settings.milestoneChimeMinutes;
+    _filter.mixWithExternalAudio = settings.mixWithExternalAudio;
+    _filter.calmHeartRateThreshold = settings.calmHeartRateThreshold;
+    if (!_isDisposed && hasListeners) {
+      notifyListeners();
+    }
+  }
+
   bool _isDisposed = false;
 
   void _startTicker() {
@@ -831,6 +872,10 @@ class AdaptiveAudioService extends ChangeNotifier {
 final adaptiveAudioServiceProvider = Provider<AdaptiveAudioService>((ref) {
   final service = AdaptiveAudioService();
   service.init();
+  service.syncWithUserSettings(ref.read(userSettingsProvider));
+  ref.listen<UserSettingsModel>(userSettingsProvider, (_, next) {
+    service.syncWithUserSettings(next);
+  });
   ref.onDispose(() => service.dispose());
   return service;
 });

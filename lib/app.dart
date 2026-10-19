@@ -85,8 +85,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
   Widget build(BuildContext context) {
     final paletteState = ref.watch(paletteProvider);
     final palette = paletteState.active;
-    final sessionState = ref.watch(flowSessionProvider);
-    final isIdle = sessionState.step == FlowStep.idle;
+    final isIdle = ref.watch(flowSessionProvider.select((s) => s.step == FlowStep.idle));
 
     // 当目标色板改变且插值未完成时启动平滑过渡
     ref.listen(paletteProvider, (prev, next) {

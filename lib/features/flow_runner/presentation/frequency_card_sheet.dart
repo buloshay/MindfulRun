@@ -253,6 +253,9 @@ class FrequencyCardSheetState extends ConsumerState<FrequencyCardSheet> {
       final upgradeMsg = saveResult?.isStageUpgraded == true
           ? '，并已永久解锁「${saveResult?.newlyUnlockedLayerTitle ?? '新声音'}」！'
           : '。';
+      final eggMsg = (saveResult != null && saveResult.newlyUnlockedEasterEggs.isNotEmpty)
+          ? ' 🥚 偶遇并收集了 ${saveResult.newlyUnlockedEasterEggs.map((e) => e.title).join('、')}！'
+          : '';
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -260,7 +263,7 @@ class FrequencyCardSheetState extends ConsumerState<FrequencyCardSheet> {
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           content: Text(
-            '✨ 今日频率已存入印记馆！当前音景出门累积 $count 次$upgradeMsg',
+            '✨ 今日频率已存入印记馆！当前音景出门累积 $count 次$upgradeMsg$eggMsg',
             style: TextStyle(color: palette.accentText, fontSize: 13),
           ),
         ),

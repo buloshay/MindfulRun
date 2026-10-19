@@ -233,10 +233,16 @@ class _SanctuaryScreenState extends ConsumerState<SanctuaryScreen> {
       );
     }
 
-    return Column(
-      children: sessions.map((record) {
-        return _buildSessionTimelineCard(record: record, palette: palette);
-      }).toList(),
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: sessions.length,
+      itemBuilder: (context, index) {
+        return _buildSessionTimelineCard(
+          record: sessions[index],
+          palette: palette,
+        );
+      },
     );
   }
 

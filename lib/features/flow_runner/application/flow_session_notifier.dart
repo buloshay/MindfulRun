@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pedometer/pedometer.dart';
 import '../../../core/database/database_repository.dart';
+import '../../../core/theme/palette_tokens.dart';
 import '../../../core/utils/haptics_helper.dart';
+import '../../../core/utils/weather_time_context.dart';
 import '../../../core/widgets/home_widget_service.dart';
 import '../../audio_engine/application/adaptive_audio_service.dart';
 import '../../audio_engine/data/soundscape_catalog.dart';
@@ -15,6 +18,9 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
   final HomeWidgetService? _homeWidgetService;
   Timer? _sessionTimer;
   final List<double> _runningSpmSamples = [];
+  StreamSubscription<StepCount>? _stepSub;
+  int? _lastHardwareStepCount;
+  DateTime? _lastHardwareStepTime;
 
   FlowSessionNotifier(this._audioService, [this._repository, this._homeWidgetService])
       : super(const FlowSessionState()) {
@@ -130,11 +136,13 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
       launchHoldProgress: 0.0,
     );
     _startSessionTimer();
+    _startHardwarePedometer();
   }
 
   /// 取消起跑长按
   void cancelLaunch() {
     if (!mounted) return;
+    _stopHardwarePedometer();
     state = state.copyWith(
       step: FlowStep.idle,
       launchHoldProgress: 0.0,
@@ -210,6 +218,7 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
   /// 结束跑步会话：跃迁至跑后情绪回访态 (S3 -> S4)
   Future<void> finishRunSession() async {
     _sessionTimer?.cancel();
+    _stopHardwarePedometer();
     HapticsHelper.finishPulse();
 
     // 触发结束专属风铃泛音
@@ -238,18 +247,28 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
   Future<SaveSessionResult?> saveAndCompleteSession({String? note}) async {
     HapticsHelper.lightTap();
     _sessionTimer?.cancel();
+    _stopHardwarePedometer();
     await _audioService.stopSession();
 
     SaveSessionResult? saveResult;
     if (_repository != null) {
+      final now = DateTime.now();
       final elapsedSec = state.elapsedDuration.inSeconds;
       final durationSec = elapsedSec > 0 ? elapsedSec : 60;
       final preMoodLabel = state.selectedPreMood.label;
       final postMoodLabel = state.selectedPostMood ?? '🌊 平静舒展';
       final flowPercent = state.motionState == MotionState.flowJog ? 0.85 : 0.78;
 
+      // 根据实际起跑时间与天气自动判定并解锁彩蛋
+      final palette = PaletteToken.resolveByTime(time: now);
+      final weatherStr = WeatherTimeContext.getStatusLine(palette, now: now);
+      final unlockedEggs = await _repository.checkAndUnlockContextualEggs(
+        runTime: now,
+        weatherCondition: weatherStr,
+      );
+
       saveResult = await _repository.saveRunSession(
-        sessionDate: DateTime.now(),
+        sessionDate: now,
         durationSeconds: durationSec,
         preMood: preMoodLabel,
         postMood: postMoodLabel,
@@ -261,6 +280,7 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
         hasGpsRoute: false,
         note: note,
         highlightSnippetDurationSec: 15,
+        newlyUnlockedEasterEggs: unlockedEggs,
       );
     }
 
@@ -292,8 +312,15 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     HapticsHelper.lightTap();
     final enabled = !state.isSimulatorEnabled;
     state = state.copyWith(isSimulatorEnabled: enabled);
-    if (enabled && (state.step == FlowStep.inRunFlow || state.step == FlowStep.launching)) {
-      _audioService.feedCadence(state.simulatedSpm);
+    if (enabled) {
+      _stopHardwarePedometer();
+      if (state.step == FlowStep.inRunFlow || state.step == FlowStep.launching) {
+        _audioService.feedCadence(state.simulatedSpm);
+      }
+    } else {
+      if (state.step == FlowStep.inRunFlow) {
+        _startHardwarePedometer();
+      }
     }
   }
 
@@ -307,9 +334,54 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     }
   }
 
+  void _startHardwarePedometer() {
+    if (state.isSimulatorEnabled) return;
+    _stopHardwarePedometer();
+    try {
+      _lastHardwareStepCount = null;
+      _lastHardwareStepTime = null;
+      _stepSub = Pedometer.stepCountStream.listen(
+        _onStepCount,
+        onError: (error) {
+          // 在无计步传感器设备、模拟器或无权限时平滑降级，不阻断运行
+        },
+        cancelOnError: false,
+      );
+    } catch (e) {
+      // 容错降级
+    }
+  }
+
+  void _onStepCount(StepCount event) {
+    if (!mounted || state.step != FlowStep.inRunFlow || state.isSimulatorEnabled) return;
+
+    if (_lastHardwareStepCount != null && _lastHardwareStepTime != null) {
+      final deltaSteps = event.steps - _lastHardwareStepCount!;
+      final deltaMs = event.timeStamp.difference(_lastHardwareStepTime!).inMilliseconds;
+      if (deltaMs > 300 && deltaSteps >= 0) {
+        final deltaSeconds = deltaMs / 1000.0;
+        final instantaneousSpm = (deltaSteps / deltaSeconds) * 60.0;
+        _audioService.feedCadence(instantaneousSpm, dtSeconds: deltaSeconds);
+        _lastHardwareStepCount = event.steps;
+        _lastHardwareStepTime = event.timeStamp;
+      }
+    } else {
+      _lastHardwareStepCount = event.steps;
+      _lastHardwareStepTime = event.timeStamp;
+    }
+  }
+
+  void _stopHardwarePedometer() {
+    _stepSub?.cancel();
+    _stepSub = null;
+    _lastHardwareStepCount = null;
+    _lastHardwareStepTime = null;
+  }
+
   @override
   void dispose() {
     _sessionTimer?.cancel();
+    _stopHardwarePedometer();
     _audioService.removeListener(_onAudioServiceUpdate);
     super.dispose();
   }

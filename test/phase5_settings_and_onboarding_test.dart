@@ -64,6 +64,33 @@ void main() {
       expect(model.isOnboardingCompleted, isTrue);
     });
 
+    test('1b. 验证 UserSettingsModel toJson 与 fromJson 序列化往返一致性', () {
+      const original = UserSettingsModel(
+        weeklyGoalCount: 5,
+        minValidDurationMinutes: 15,
+        habitAnchorTime: '20:00',
+        habitAnchorLabel: '夜跑时刻',
+        cadencePreset: CadencePreset.custom,
+        customEnterSpm: 138.0,
+        slowDownGraceSeconds: 7,
+        milestoneChimeMinutes: 10,
+        mixWithExternalAudio: true,
+      );
+      final json = original.toJson();
+      final restored = UserSettingsModel.fromJson(json);
+
+      expect(restored.weeklyGoalCount, 5);
+      expect(restored.minValidDurationMinutes, 15);
+      expect(restored.habitAnchorTime, '20:00');
+      expect(restored.habitAnchorLabel, '夜跑时刻');
+      expect(restored.cadencePreset, CadencePreset.custom);
+      expect(restored.customEnterSpm, 138.0);
+      expect(restored.effectiveEnterSpm, 138.0);
+      expect(restored.slowDownGraceSeconds, 7);
+      expect(restored.milestoneChimeMinutes, 10);
+      expect(restored.mixWithExternalAudio, isTrue);
+    });
+
     test('2. 验证 UserSettingsNotifier 6 大模块配置变更联动', () {
       final notifier = UserSettingsNotifier();
 

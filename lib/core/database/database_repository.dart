@@ -10,6 +10,7 @@ class SaveSessionResult {
   final bool isStageUpgraded;
   final int newlyUnlockedStage;
   final String? newlyUnlockedLayerTitle;
+  final List<EasterEggFragment> newlyUnlockedEasterEggs;
 
   const SaveSessionResult({
     required this.savedRecord,
@@ -17,6 +18,7 @@ class SaveSessionResult {
     required this.isStageUpgraded,
     required this.newlyUnlockedStage,
     this.newlyUnlockedLayerTitle,
+    this.newlyUnlockedEasterEggs = const [],
   });
 }
 
@@ -135,6 +137,7 @@ class DatabaseRepository {
     bool hasGpsRoute = false,
     String? note,
     int highlightSnippetDurationSec = 15,
+    List<EasterEggFragment> newlyUnlockedEasterEggs = const [],
   }) async {
     return _db.transaction(() async {
       // 1.1 插入会话记录
@@ -193,6 +196,7 @@ class DatabaseRepository {
         isStageUpgraded: isUpgraded,
         newlyUnlockedStage: newStage,
         newlyUnlockedLayerTitle: isUpgraded ? getStageUnlockTitle(soundscapeThemeId, newStage) : null,
+        newlyUnlockedEasterEggs: newlyUnlockedEasterEggs,
       );
     });
   }
