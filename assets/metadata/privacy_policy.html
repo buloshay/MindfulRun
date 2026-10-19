@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MindfulRun - 隐私政策 (Privacy Policy)</title>
+    <style>
+        :root {
+            --bg-color: #121516;
+            --card-bg: rgba(255, 255, 255, 0.05);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --accent-gold: #E9C46A;
+            --accent-green: #2A9D8F;
+            --text-primary: #E0E4E2;
+            --text-secondary: #9FA8A3;
+            --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            --font-serif: "New York", "Georgia", "Songti SC", serif;
+        }
+
+        @media (prefers-color-scheme: light) {
+            :root {
+                --bg-color: #F8F9F8;
+                --card-bg: rgba(0, 0, 0, 0.03);
+                --card-border: rgba(0, 0, 0, 0.08);
+                --accent-gold: #D4A373;
+                --accent-green: #264653;
+                --text-primary: #261E05;
+                --text-secondary: #5C6762;
+            }
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: var(--font-family);
+            line-height: 1.7;
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 760px;
+            width: 100%;
+        }
+
+        header {
+            margin-bottom: 40px;
+            border-bottom: 1px solid var(--card-border);
+            padding-bottom: 24px;
+        }
+
+        h1 {
+            font-family: var(--font-serif);
+            font-size: 2.2rem;
+            margin: 0 0 10px 0;
+            color: var(--accent-gold);
+            font-weight: 700;
+        }
+
+        .meta {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .badge-callout {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-left: 4px solid var(--accent-green);
+            border-radius: 12px;
+            padding: 16px 20px;
+            margin: 24px 0;
+            font-size: 0.95rem;
+        }
+
+        h2 {
+            font-family: var(--font-serif);
+            font-size: 1.4rem;
+            margin-top: 36px;
+            margin-bottom: 16px;
+            color: var(--text-primary);
+            border-bottom: 1px solid var(--card-border);
+            padding-bottom: 8px;
+        }
+
+        h3 {
+            font-size: 1.1rem;
+            margin-top: 20px;
+            margin-bottom: 8px;
+            color: var(--accent-gold);
+        }
+
+        p, li {
+            color: var(--text-secondary);
+            font-size: 0.98rem;
+        }
+
+        ul {
+            padding-left: 20px;
+        }
+
+        li {
+            margin-bottom: 8px;
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        footer {
+            margin-top: 60px;
+            padding-top: 24px;
+            border-top: 1px solid var(--card-border);
+            text-align: center;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        a {
+            color: var(--accent-gold);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>MindfulRun 隐私政策</h1>
+            <div class="meta">生效日期：2026年10月19日 · 版本：1.0.0</div>
+        </header>
+
+        <div class="badge-callout">
+            <strong>🌿 我们的核心承诺：本地优先与零追踪</strong><br>
+            MindfulRun 坚信运动与身心数据属于您自己。应用内<strong>零第三方广告 SDK</strong>、<strong>零跨平台追踪</strong>，步频计算、音频合成与历史记录 100% 运行并保存在您的本地设备上。
+        </div>
+
+        <h2>1. 运动与健身传感器数据 (Motion Sensors)</h2>
+        <p>当您在 App 中起跑或慢走时，应用会请求访问加速度计与计步传感器（iOS <code>NSMotionUsageDescription</code>）。</p>
+        <ul>
+            <li><strong>用途</strong>：用于自适应音频引擎实时解算您的步频（SPM），驱动四轨环境音景的音量包络与节拍律动。</li>
+            <li><strong>存储</strong>：仅在运动期间临时处理，结算后生成统计摘要保存在设备本地 SQLite 数据库中，不向任何外部服务器上传。</li>
+        </ul>
+
+        <h2>2. Apple 健康与正念数据 (HealthKit Integration)</h2>
+        <p>在征得您的明确授权后，应用与系统 Apple Health 交互：</p>
+        <ul>
+            <li><strong>读取权限</strong>：读取步数与心率，用于在心率过高时温柔舒缓音频背景，引导您平缓呼吸。</li>
+            <li><strong>写入权限</strong>：将慢跑或慢走持续时间同步至「正念分钟数 (Mindful Minutes)」，帮您记录身心觉察足迹。</li>
+            <li><strong>合规承诺</strong>：根据 Apple 审核指南，我们绝不将健康数据用于商业推广或提供给第三方经纪商。</li>
+        </ul>
+
+        <h2>3. 应用内购买与 Apple StoreKit</h2>
+        <p>MindfulRun Plus 订阅通过 Apple App Store 官方 StoreKit 2 支付渠道完成。我们无法接触您的信用卡或支付密码，仅接收加密凭据以确认会员特权。</p>
+
+        <h2>4. 桌面小组件与沙盒数据共享 (App Group)</h2>
+        <p>为了在锁屏与桌面呈现晚霞倒计时和周水滴进度，应用使用系统受控沙盒（<code>group.com.mindfulrun.app</code>）传递轻量状态。该数据同样严格限定于本地。</p>
+
+        <h2>5. 您的权利与数据完全掌控</h2>
+        <ul>
+            <li><strong>数据导出</strong>：随时可在设置中无损导出历史黑胶日签卡片与 15s 高光音频包。</li>
+            <li><strong>一键清除</strong>：设置中提供「清除全部数据」选项，立即抹去本地存储的所有记录。</li>
+        </ul>
+
+        <h2>6. 联系方式</h2>
+        <p>如对隐私保护有任何想法或顾虑，请随时致信：<br>
+        📧 <a href="mailto:support@mindfulrun.app">support@mindfulrun.app</a><br>
+        🌐 <a href="https://mindfulrun.app">https://mindfulrun.app</a></p>
+
+        <footer>
+            © 2026 MindfulRun Studio. 保留所有权利。<br>
+            以克制与敬意守护您的每一刻心流。
+        </footer>
+    </div>
+</body>
+</html>

@@ -15,9 +15,9 @@ void main() {
 
     // 验证核心组件渲染
     expect(find.text('《 暮色森林 · 第 3 阶 》'), findsOneWidget);
-    expect(find.text('当下 Flow'), findsOneWidget);
-    expect(find.text('音景 Scapes'), findsOneWidget);
-    expect(find.text('印记 Sanctuary'), findsOneWidget);
+    expect(find.text('起跑 Flow'), findsOneWidget);
+    expect(find.text('声音 Scapes'), findsOneWidget);
+    expect(find.text('记录 Sanctuary'), findsOneWidget);
     expect(find.text('此刻感觉如何？'), findsOneWidget);
   });
 }

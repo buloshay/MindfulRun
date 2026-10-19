@@ -23,9 +23,11 @@ class UserSettingsModel {
   final int weeklyGoalCount;            // 默认每周 3 次 (可选 1~7)
   final int minValidDurationMinutes;    // 默认单次满 8 分钟计入有效出门
   final String habitAnchorTime;         // 例如 "18:30"
+  final String habitAnchorLabel;        // 例如 "下班日落时"
   final bool smartWeatherNudgeEnabled;  // 结合晚霞/好天气智能提醒
   final bool microFallbackEnabled;      // 疲惫/雨天自动开启 3~5 分钟微习惯保底
   final bool isGentlePauseActive;       // 「休眠静养模式」是否开启
+  final int gentlePauseDays;            // 休眠天数设定 (3/7/14)
   final DateTime? gentlePauseUntil;     // 休眠护盾截止时间
 
   // 2. 自适应音频与步频引擎校准
@@ -35,25 +37,41 @@ class UserSettingsModel {
   final bool outdoorSafetyEqEnabled;    // 户外安全通透陷波 EQ (衰减 1.2k~3.2kHz)
   final int milestoneChimeMinutes;      // 里程碑风铃间隔 (5 / 10 / 15 / 0 关闭)
   final bool mixWithExternalAudio;      // 允许与外部播客/音乐共存混音
+  final int cachedThemeCount;           // 离线高解析曲包缓存数 (默认 3)
 
-  // 3. 健康与隐私轨迹
+  // 3. 专注与助眠纯享模式
+  final int sanctuaryTimerDefaultMinutes; // 默认定时伴眠分钟数 (15 / 30 / 45 / 60)
+
+  // 4. 健康与隐私轨迹
   final bool syncHealthKitMindful;      // 同步写入正念分钟数与步数
   final int calmHeartRateThreshold;     // 心率平复引导阈值 (默认 165 BPM)
   final TrajectoryStyle trajectoryStyle;
 
-  // 4. 视觉与触觉感官
+  // 5. 视觉与触觉感官
   final bool autoDynamicPalette;        // 背景色板随真实时间与天气自动流转
   final String lockedPaletteId;         // 手动锁定的色板 ID
   final double hapticsIntensity;        // 0.0 (关闭) ~ 1.0 (饱满)
   final int autoZeroUiSeconds;          // 起跑后自动隐藏数字延迟 (0=不隐藏, 30=30秒后)
+  final String powerSavingShaderMode;   // 'adaptive' | '60fps' | '30fps'
+
+  // 6. 数据资产与 MindfulRun Plus 会员
+  final bool cloudBackupEnabled;        // 云端自动备份 (iCloud / Google Drive)
+  final bool isPlusMember;              // 会员激活状态
+  final String selectedInitialIntention;// 冷启动初衷描述
+
+  // 冷启动引导与初心种子
+  final bool isOnboardingCompleted;     // 是否完成冷启动
+  final DateTime? initialSeedDate;      // 初心种子封印时间
 
   const UserSettingsModel({
     this.weeklyGoalCount = 3,
     this.minValidDurationMinutes = 8,
     this.habitAnchorTime = '18:30',
+    this.habitAnchorLabel = '下班日落时',
     this.smartWeatherNudgeEnabled = true,
     this.microFallbackEnabled = true,
     this.isGentlePauseActive = false,
+    this.gentlePauseDays = 7,
     this.gentlePauseUntil,
     this.cadencePreset = CadencePreset.standardJog,
     this.customEnterSpm = 130.0,
@@ -61,6 +79,8 @@ class UserSettingsModel {
     this.outdoorSafetyEqEnabled = true,
     this.milestoneChimeMinutes = 5,
     this.mixWithExternalAudio = false,
+    this.cachedThemeCount = 3,
+    this.sanctuaryTimerDefaultMinutes = 30,
     this.syncHealthKitMindful = true,
     this.calmHeartRateThreshold = 165,
     this.trajectoryStyle = TrajectoryStyle.artisticCurve,
@@ -68,6 +88,12 @@ class UserSettingsModel {
     this.lockedPaletteId = 'sunset',
     this.hapticsIntensity = 0.8,
     this.autoZeroUiSeconds = 30,
+    this.powerSavingShaderMode = 'adaptive',
+    this.cloudBackupEnabled = true,
+    this.isPlusMember = false,
+    this.selectedInitialIntention = '清空大脑杂音',
+    this.isOnboardingCompleted = true,
+    this.initialSeedDate,
   });
 
   double get effectiveEnterSpm =>
@@ -79,16 +105,21 @@ class UserSettingsModel {
     int? weeklyGoalCount,
     int? minValidDurationMinutes,
     String? habitAnchorTime,
+    String? habitAnchorLabel,
     bool? smartWeatherNudgeEnabled,
     bool? microFallbackEnabled,
     bool? isGentlePauseActive,
+    int? gentlePauseDays,
     DateTime? gentlePauseUntil,
+    bool clearGentlePauseUntil = false,
     CadencePreset? cadencePreset,
     double? customEnterSpm,
     int? slowDownGraceSeconds,
     bool? outdoorSafetyEqEnabled,
     int? milestoneChimeMinutes,
     bool? mixWithExternalAudio,
+    int? cachedThemeCount,
+    int? sanctuaryTimerDefaultMinutes,
     bool? syncHealthKitMindful,
     int? calmHeartRateThreshold,
     TrajectoryStyle? trajectoryStyle,
@@ -96,21 +127,31 @@ class UserSettingsModel {
     String? lockedPaletteId,
     double? hapticsIntensity,
     int? autoZeroUiSeconds,
+    String? powerSavingShaderMode,
+    bool? cloudBackupEnabled,
+    bool? isPlusMember,
+    String? selectedInitialIntention,
+    bool? isOnboardingCompleted,
+    DateTime? initialSeedDate,
   }) {
     return UserSettingsModel(
       weeklyGoalCount: weeklyGoalCount ?? this.weeklyGoalCount,
       minValidDurationMinutes: minValidDurationMinutes ?? this.minValidDurationMinutes,
       habitAnchorTime: habitAnchorTime ?? this.habitAnchorTime,
+      habitAnchorLabel: habitAnchorLabel ?? this.habitAnchorLabel,
       smartWeatherNudgeEnabled: smartWeatherNudgeEnabled ?? this.smartWeatherNudgeEnabled,
       microFallbackEnabled: microFallbackEnabled ?? this.microFallbackEnabled,
       isGentlePauseActive: isGentlePauseActive ?? this.isGentlePauseActive,
-      gentlePauseUntil: gentlePauseUntil ?? this.gentlePauseUntil,
+      gentlePauseDays: gentlePauseDays ?? this.gentlePauseDays,
+      gentlePauseUntil: clearGentlePauseUntil ? null : (gentlePauseUntil ?? this.gentlePauseUntil),
       cadencePreset: cadencePreset ?? this.cadencePreset,
       customEnterSpm: customEnterSpm ?? this.customEnterSpm,
       slowDownGraceSeconds: slowDownGraceSeconds ?? this.slowDownGraceSeconds,
       outdoorSafetyEqEnabled: outdoorSafetyEqEnabled ?? this.outdoorSafetyEqEnabled,
       milestoneChimeMinutes: milestoneChimeMinutes ?? this.milestoneChimeMinutes,
       mixWithExternalAudio: mixWithExternalAudio ?? this.mixWithExternalAudio,
+      cachedThemeCount: cachedThemeCount ?? this.cachedThemeCount,
+      sanctuaryTimerDefaultMinutes: sanctuaryTimerDefaultMinutes ?? this.sanctuaryTimerDefaultMinutes,
       syncHealthKitMindful: syncHealthKitMindful ?? this.syncHealthKitMindful,
       calmHeartRateThreshold: calmHeartRateThreshold ?? this.calmHeartRateThreshold,
       trajectoryStyle: trajectoryStyle ?? this.trajectoryStyle,
@@ -118,6 +159,12 @@ class UserSettingsModel {
       lockedPaletteId: lockedPaletteId ?? this.lockedPaletteId,
       hapticsIntensity: hapticsIntensity ?? this.hapticsIntensity,
       autoZeroUiSeconds: autoZeroUiSeconds ?? this.autoZeroUiSeconds,
+      powerSavingShaderMode: powerSavingShaderMode ?? this.powerSavingShaderMode,
+      cloudBackupEnabled: cloudBackupEnabled ?? this.cloudBackupEnabled,
+      isPlusMember: isPlusMember ?? this.isPlusMember,
+      selectedInitialIntention: selectedInitialIntention ?? this.selectedInitialIntention,
+      isOnboardingCompleted: isOnboardingCompleted ?? this.isOnboardingCompleted,
+      initialSeedDate: initialSeedDate ?? this.initialSeedDate,
     );
   }
 }

@@ -120,4 +120,41 @@ class TypographyTokens {
       color: textColor.withOpacity(0.88),
     );
   }
+
+  /// 别名兼容
+  static TextStyle inRunTimer(Color textColor) => flowTimer(textColor);
+
+  /// 抽屉与设置页标题样式
+  static TextStyle sheetTitle(Color textColor) {
+    return TextStyle(
+      fontFamilyFallback: serifFontFallbacks,
+      fontSize: 18,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0.8,
+      color: textColor,
+    );
+  }
+
+  /// 设置项与曲目标题样式
+  static TextStyle sheetSongTitle(Color textColor) {
+    return TextStyle(
+      fontFamilyFallback: sansFontFallbacks,
+      fontSize: 14.5,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0.3,
+      color: textColor,
+    );
+  }
+
+  /// 大号数字计时样式
+  static TextStyle heroTimer(Color textColor) {
+    return TextStyle(
+      fontFamilyFallback: sansFontFallbacks,
+      fontSize: 32,
+      fontWeight: FontWeight.w300,
+      letterSpacing: 1.0,
+      fontFeatures: const [FontFeature.tabularFigures()],
+      color: textColor,
+    );
+  }
 }

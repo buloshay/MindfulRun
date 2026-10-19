@@ -16,13 +16,26 @@ dependencies:
   # 2. 视觉、动效与图标
   flutter_animate: ^4.5.2
   cupertino_icons: ^1.0.8
+  flutter_soloud: ^3.2.7
+  drift: ^2.23.1
+  path_provider: ^2.1.5
+  path: ^1.9.0
+  sqlite3_flutter_libs: ^0.5.42
+  home_widget: ^0.9.2+1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  drift_dev: ^2.23.1
+  build_runner: ^2.4.13
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/metadata/
+    - assets/audio/moss_mist/
+    - assets/audio/golden_dune/
+    - assets/audio/abyssal_calm/
   shaders:
     - shaders/mesh_orb.frag

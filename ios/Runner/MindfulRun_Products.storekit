@@ -1,0 +1,169 @@
+{
+  "identifier" : "B8D24E31-155E-4D6F-9E6A-9FE24DF90A01",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "59.99",
+      "familyShareable" : true,
+      "internalID" : "6801020301",
+      "localizations" : [
+        {
+          "description" : "一次买断，终身永久解锁全部大师自适应音景与天时彩蛋",
+          "displayName" : "终身栖息地",
+          "locale" : "zh_CN"
+        },
+        {
+          "description" : "One-time purchase, lifetime access to all soundscapes and easter eggs",
+          "displayName" : "Lifetime Sanctuary",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "mindfulrun_plus_lifetime",
+      "referenceName" : "MindfulRun Plus Lifetime",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "zh_CN",
+    "_storefront" : "CHN",
+    "_storeKitErrors" : [
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Load Products"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Purchase"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Verification"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Store Sync"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Subscription Status"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Transaction"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Manage Subscriptions Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Refund Request Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Offer Code Redeem Sheet"
+      }
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21589412",
+      "localizations" : [
+        {
+          "description" : "MindfulRun Plus 订阅",
+          "displayName" : "MindfulRun Plus",
+          "locale" : "zh_CN"
+        },
+        {
+          "description" : "MindfulRun Plus Subscriptions",
+          "displayName" : "MindfulRun Plus",
+          "locale" : "en_US"
+        }
+      ],
+      "name" : "MindfulRun Plus Subscriptions",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "3.99",
+          "familyShareable" : true,
+          "groupNumber" : 2,
+          "internalID" : "6801020302",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "按月漫游，解锁全部大师音景，随时取消",
+              "displayName" : "月度漫游",
+              "locale" : "zh_CN"
+            },
+            {
+              "description" : "Monthly roaming subscription, cancel anytime",
+              "displayName" : "Monthly Roam",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "mindfulrun_plus_monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "MindfulRun Plus Monthly",
+          "subscriptionGroupID" : "21589412",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "24.99",
+          "familyShareable" : true,
+          "groupNumber" : 1,
+          "internalID" : "6801020303",
+          "introductoryOffer" : {
+            "internalID" : "6801020304",
+            "numberOfPeriods" : 1,
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P1W"
+          },
+          "localizations" : [
+            {
+              "description" : "年度伴随，含7天免费试用，折合每周仅¥2.5",
+              "displayName" : "年度伴随",
+              "locale" : "zh_CN"
+            },
+            {
+              "description" : "Annual plan with 7-day free trial, less than $0.50/week",
+              "displayName" : "Annual Companion",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "mindfulrun_plus_annual",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "MindfulRun Plus Annual",
+          "subscriptionGroupID" : "21589412",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}
