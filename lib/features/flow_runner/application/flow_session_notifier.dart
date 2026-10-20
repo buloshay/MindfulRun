@@ -7,6 +7,7 @@ import '../../../core/utils/haptics_helper.dart';
 import '../../../core/utils/weather_time_context.dart';
 import '../../../core/widgets/home_widget_service.dart';
 import '../../audio_engine/application/adaptive_audio_service.dart';
+import '../../audio_engine/application/audio_session_manager.dart';
 import '../../audio_engine/data/soundscape_catalog.dart';
 import '../../audio_engine/domain/audio_stem_targets.dart';
 import '../domain/run_session_state.dart';
@@ -16,16 +17,28 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
   final AdaptiveAudioService _audioService;
   final DatabaseRepository? _repository;
   final HomeWidgetService? _homeWidgetService;
+  final AudioSessionManager? _sessionManager;
   Timer? _sessionTimer;
   final List<double> _runningSpmSamples = [];
   StreamSubscription<StepCount>? _stepSub;
   int? _lastHardwareStepCount;
   DateTime? _lastHardwareStepTime;
 
-  FlowSessionNotifier(this._audioService, [this._repository, this._homeWidgetService])
-      : super(const FlowSessionState()) {
+  FlowSessionNotifier(
+    this._audioService, [
+    this._repository,
+    this._homeWidgetService,
+    this._sessionManager,
+  ]) : super(const FlowSessionState()) {
     // 监听底层音频与步频服务的实时结果
     _audioService.addListener(_onAudioServiceUpdate);
+    _sessionManager?.addSafePauseListener(_onSafePauseRequested);
+  }
+
+  void _onSafePauseRequested() {
+    if (state.step == FlowStep.inRunFlow && !state.isPaused) {
+      pauseSession();
+    }
   }
 
   void _onAudioServiceUpdate() {
@@ -215,6 +228,28 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     state = state.copyWith(finishHoldProgress: progress.clamp(0.0, 1.0));
   }
 
+  /// 暂停跑步会话 (手动或耳机拔出/电话打断触发安全暂停)
+  Future<void> pauseSession() async {
+    if (!mounted) return;
+    if (state.step != FlowStep.inRunFlow || state.isPaused) return;
+
+    _sessionTimer?.cancel();
+    HapticsHelper.lightTap();
+    state = state.copyWith(isPaused: true);
+    await _audioService.pauseSession();
+  }
+
+  /// 恢复跑步会话
+  Future<void> resumeSession() async {
+    if (!mounted) return;
+    if (state.step != FlowStep.inRunFlow || !state.isPaused) return;
+
+    HapticsHelper.selection();
+    state = state.copyWith(isPaused: false);
+    await _audioService.resumeSession();
+    _startSessionTimer();
+  }
+
   /// 结束跑步会话：跃迁至跑后情绪回访态 (S3 -> S4)
   Future<void> finishRunSession() async {
     _sessionTimer?.cancel();
@@ -228,6 +263,7 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
       step: FlowStep.checkOut,
       finishHoldProgress: 0.0,
       isWaitingTrafficLight: false,
+      isPaused: false,
     );
 
     // 暂停后台高频音频循环
@@ -380,6 +416,7 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
 
   @override
   void dispose() {
+    _sessionManager?.removeSafePauseListener(_onSafePauseRequested);
     _sessionTimer?.cancel();
     _stopHardwarePedometer();
     _audioService.removeListener(_onAudioServiceUpdate);
@@ -391,7 +428,8 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
 final flowSessionProvider =
     StateNotifierProvider<FlowSessionNotifier, FlowSessionState>((ref) {
   final audioService = ref.watch(adaptiveAudioServiceProvider);
+  final sessionManager = ref.watch(audioSessionManagerProvider);
   final repo = ref.watch(databaseRepositoryProvider);
   final widgetService = ref.watch(homeWidgetServiceProvider);
-  return FlowSessionNotifier(audioService, repo, widgetService);
+  return FlowSessionNotifier(audioService, repo, widgetService, sessionManager);
 });

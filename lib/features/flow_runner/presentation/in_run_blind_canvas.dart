@@ -117,6 +117,13 @@ class _InRunBlindCanvasState extends ConsumerState<InRunBlindCanvas>
       }
     }
 
+    // 如果处于安全暂停状态，且属于轻点触碰 (未拖拽且未蓄力长按)，轻触恢复伴跑
+    final isPaused = ref.read(flowSessionProvider).isPaused;
+    if (isPaused && !_isDragging && _accumulatedDx.abs() < 15.0 && _finishHoldController.value < 0.2) {
+      ref.read(flowSessionProvider.notifier).resumeSession();
+      return;
+    }
+
     // 横向滑动快速切歌判定 (滑移距离超过 60px)
     if (_isDragging && _accumulatedDx.abs() > 60.0) {
       final isNext = _accumulatedDx < 0; // 向左划切下一首，向右划切上一首
@@ -289,6 +296,52 @@ class _InRunBlindCanvasState extends ConsumerState<InRunBlindCanvas>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        // 安全暂停微提示 (耳机拔出或电话中断)
+        if (state.isPaused) ...[
+          GestureDetector(
+            onTap: () => ref.read(flowSessionProvider.notifier).resumeSession(),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              decoration: BoxDecoration(
+                color: palette.isDark
+                    ? const Color(0xFF2C241D).withOpacity(0.9)
+                    : const Color(0xFFFBF4ED).withOpacity(0.95),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: const Color(0xFFE28A3B).withOpacity(0.6),
+                  width: 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.12),
+                    blurRadius: 16,
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.pause_circle_outline_rounded,
+                    size: 16,
+                    color: Color(0xFFE28A3B),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '耳机已断开 · 音频安全暂停 (轻触恢复)',
+                    style: TextStyle(
+                      color: palette.accentText,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+
         // 混音平衡微提示 (上下滑动时浮现 1.5s)
         AnimatedOpacity(
           opacity: _showMixHint ? 1.0 : 0.0,

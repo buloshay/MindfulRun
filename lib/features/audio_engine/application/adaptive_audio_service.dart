@@ -8,6 +8,7 @@ import '../../settings/application/user_settings_notifier.dart';
 import '../../settings/domain/user_settings_model.dart';
 import '../data/soundscape_catalog.dart';
 import '../domain/audio_stem_targets.dart';
+import 'audio_session_manager.dart';
 
 /// 音频后端接口抽象，解耦 SoLoud C++ 引擎与离线程序化合成器
 abstract class AudioBackend {
@@ -499,9 +500,11 @@ class AudioPlaybackState {
 class AdaptiveAudioService extends ChangeNotifier {
   final AudioBackend _audioBackend;
   final CadenceFilter _filter;
+  final AudioSessionManager? _sessionManager;
   SoundscapeTheme _theme;
   Timer? _tickerTimer;
   Timer? _snippetTimer;
+  Timer? _duckingTimer;
 
   bool _isPlaying = false;
   bool _isPaused = false;
@@ -511,6 +514,7 @@ class AdaptiveAudioService extends ChangeNotifier {
   bool _isPreviewingTheme = false;
   SoundscapeTheme? _previewTheme;
 
+  double _duckingFactor = 1.0;
   double _lastRawSpm = 0.0;
   int? _lastHeartRate;
   CadenceFilterResult _latestResult = CadenceFilterResult.initial();
@@ -518,15 +522,32 @@ class AdaptiveAudioService extends ChangeNotifier {
   AdaptiveAudioService({
     AudioBackend? audioBackend,
     CadenceFilter? cadenceFilter,
+    AudioSessionManager? audioSessionManager,
     SoundscapeTheme? initialTheme,
   })  : _audioBackend = audioBackend ?? SoLoudAudioBackend(),
         _filter = cadenceFilter ?? CadenceFilter(),
-        _theme = initialTheme ?? SoundscapeTheme.mossMist;
+        _sessionManager = audioSessionManager,
+        _theme = initialTheme ?? SoundscapeTheme.mossMist {
+    _sessionManager?.addDuckingListener(_onDuckingChanged);
+    _sessionManager?.addInterruptionEndedListener(_onInterruptionEnded);
+  }
+
+  void _onDuckingChanged(double factor) {
+    setDuckingFactor(factor);
+  }
+
+  void _onInterruptionEnded() {
+    if (_isPlaying && _isPaused) {
+      resumeSession();
+    }
+  }
 
   // Getters
   bool get isPlaying => _isPlaying;
   bool get isPaused => _isPaused;
   bool get isFallbackMode => _audioBackend.isFallback;
+  double get duckingFactor => _duckingFactor;
+  AudioSessionManager? get sessionManager => _sessionManager;
   bool get isPlayingHighlightSnippet => _isPlayingHighlightSnippet;
   double get highlightSnippetRemainingSeconds => _snippetRemainingSeconds;
   double get highlightSnippetProgress => _snippetDurationSeconds > 0
@@ -569,6 +590,7 @@ class AdaptiveAudioService extends ChangeNotifier {
     if (mood != null) _filter.setMoodPreset(mood);
 
     _filter.reset();
+    await _sessionManager?.setActive(true);
     await _audioBackend.startStems(theme: _theme);
     if (_isDisposed) return;
     _isPlaying = true;
@@ -611,6 +633,7 @@ class AdaptiveAudioService extends ChangeNotifier {
     _tickerTimer?.cancel();
     _tickerTimer = null;
     await _audioBackend.stopStems();
+    await _sessionManager?.setActive(false);
     _filter.reset();
     _latestResult = CadenceFilterResult.initial();
     if (!_isDisposed && hasListeners) {
@@ -696,6 +719,43 @@ class AdaptiveAudioService extends ChangeNotifier {
     });
   }
 
+  /// 平滑设置音量闪避系数 (0.0 ~ 1.0)
+  void setDuckingFactor(
+    double targetFactor, {
+    Duration duration = const Duration(milliseconds: 200),
+  }) {
+    _duckingTimer?.cancel();
+    final clampedTarget = targetFactor.clamp(0.0, 1.0);
+    if (duration == Duration.zero) {
+      _duckingFactor = clampedTarget;
+      _processCadenceTick();
+      return;
+    }
+
+    const steps = 8;
+    final stepDuration = Duration(milliseconds: duration.inMilliseconds ~/ steps);
+    final initialFactor = _duckingFactor;
+    int currentStep = 0;
+
+    _duckingTimer = Timer.periodic(stepDuration, (timer) {
+      if (_isDisposed) {
+        timer.cancel();
+        return;
+      }
+      currentStep++;
+      final t = (currentStep / steps).clamp(0.0, 1.0);
+      _duckingFactor = initialFactor + (clampedTarget - initialFactor) * t;
+      _processCadenceTick();
+
+      if (currentStep >= steps) {
+        _duckingFactor = clampedTarget;
+        timer.cancel();
+        _duckingTimer = null;
+        _processCadenceTick();
+      }
+    });
+  }
+
   void _processCadenceTick({double dtSeconds = 0.05}) {
     if (_isDisposed) return;
     _latestResult = _filter.update(
@@ -704,7 +764,16 @@ class AdaptiveAudioService extends ChangeNotifier {
       heartRateBpm: _lastHeartRate,
     );
 
-    _audioBackend.applyTargets(_latestResult.targets);
+    final rawTargets = _latestResult.targets;
+    final finalTargets = _duckingFactor < 0.999
+        ? rawTargets.copyWith(
+            ambienceGain: rawTargets.ambienceGain * _duckingFactor,
+            padGain: rawTargets.padGain * _duckingFactor,
+            pulseGain: rawTargets.pulseGain * _duckingFactor,
+          )
+        : rawTargets;
+
+    _audioBackend.applyTargets(finalTargets);
     if (!_isDisposed && hasListeners) {
       notifyListeners();
     }
@@ -857,6 +926,11 @@ class AdaptiveAudioService extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    _duckingTimer?.cancel();
+    _duckingTimer = null;
+    _sessionManager?.removeDuckingListener(_onDuckingChanged);
+    _sessionManager?.removeInterruptionEndedListener(_onInterruptionEnded);
+    _sessionManager?.setActive(false);
     _tickerTimer?.cancel();
     _tickerTimer = null;
     _snippetTimer?.cancel();
@@ -870,7 +944,8 @@ class AdaptiveAudioService extends ChangeNotifier {
 
 /// 自适应音频服务单例 Provider
 final adaptiveAudioServiceProvider = Provider<AdaptiveAudioService>((ref) {
-  final service = AdaptiveAudioService();
+  final sessionManager = ref.watch(audioSessionManagerProvider);
+  final service = AdaptiveAudioService(audioSessionManager: sessionManager);
   service.init();
   service.syncWithUserSettings(ref.read(userSettingsProvider));
   ref.listen<UserSettingsModel>(userSettingsProvider, (_, next) {

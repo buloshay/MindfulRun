@@ -145,6 +145,21 @@ void main() {
       sessionNotifier.setSimulatedSpm(-10.0);
       expect(sessionNotifier.state.simulatedSpm, 0.0);
     });
+
+    test('10. 伴跑态安全暂停 pauseSession 与 resumeSession 联动', () async {
+      await audioService.startSession(theme: sessionNotifier.state.currentTheme);
+      sessionNotifier.completeLaunch();
+      expect(sessionNotifier.state.step, FlowStep.inRunFlow);
+      expect(sessionNotifier.state.isPaused, isFalse);
+
+      await sessionNotifier.pauseSession();
+      expect(sessionNotifier.state.isPaused, isTrue);
+      expect(audioService.isPaused, isTrue);
+
+      await sessionNotifier.resumeSession();
+      expect(sessionNotifier.state.isPaused, isFalse);
+      expect(audioService.isPaused, isFalse);
+    });
   });
 
   group('Phase 2 UI 交互与同屏流体形变 Widget 测试', () {
@@ -205,6 +220,40 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(container.read(flowSessionProvider).zeroUiMode, isTrue);
+    });
+
+    testWidgets('S3 动态伴跑态下安全暂停微提示与轻触恢复', (tester) async {
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MindfulRunApp(),
+        ),
+      );
+      await tester.pump();
+
+      final container = ProviderScope.containerOf(tester.element(find.byType(MindfulRunApp)));
+      container.read(flowSessionProvider.notifier).completeLaunch();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byType(InRunBlindCanvas), findsOneWidget);
+      expect(find.text('耳机已断开 · 音频安全暂停 (轻触恢复)'), findsNothing);
+
+      // 触发安全暂停
+      await container.read(flowSessionProvider.notifier).pauseSession();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('耳机已断开 · 音频安全暂停 (轻触恢复)'), findsOneWidget);
+      expect(container.read(flowSessionProvider).isPaused, isTrue);
+
+      // 轻触恢复
+      await tester.tap(find.text('耳机已断开 · 音频安全暂停 (轻触恢复)'));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(container.read(flowSessionProvider).isPaused, isFalse);
+      expect(find.text('耳机已断开 · 音频安全暂停 (轻触恢复)'), findsNothing);
     });
 
     testWidgets('S4 情绪回访与 S5 声音黑胶日签结算页结算流程', (tester) async {

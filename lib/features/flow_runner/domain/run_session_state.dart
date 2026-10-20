@@ -38,6 +38,7 @@ class FlowSessionState {
   final double finishHoldProgress; // 结束蓄力 0.0 ~ 1.0
   final bool isSimulatorEnabled; // 开发者步频模拟器开关
   final double simulatedSpm; // 模拟步频滑块值 (0 ~ 185)
+  final bool isPaused; // 安全暂停/手动暂停态
 
   const FlowSessionState({
     this.step = FlowStep.idle,
@@ -57,6 +58,7 @@ class FlowSessionState {
     this.finishHoldProgress = 0.0,
     this.isSimulatorEnabled = false,
     this.simulatedSpm = 130.0,
+    this.isPaused = false,
   });
 
   /// 预设跑前情绪清单
@@ -97,6 +99,7 @@ class FlowSessionState {
     double? finishHoldProgress,
     bool? isSimulatorEnabled,
     double? simulatedSpm,
+    bool? isPaused,
   }) {
     return FlowSessionState(
       step: step ?? this.step,
@@ -118,6 +121,7 @@ class FlowSessionState {
       finishHoldProgress: finishHoldProgress ?? this.finishHoldProgress,
       isSimulatorEnabled: isSimulatorEnabled ?? this.isSimulatorEnabled,
       simulatedSpm: simulatedSpm ?? this.simulatedSpm,
+      isPaused: isPaused ?? this.isPaused,
     );
   }
 }
