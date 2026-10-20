@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
 
 /// 商业化订阅阶梯
 enum SubscriptionTier {
@@ -58,6 +59,14 @@ enum SubscriptionTier {
   });
 
   bool get hasFreeTrial => trialDays > 0;
+
+  static SubscriptionTier fromId(String? id) {
+    if (id == null) return SubscriptionTier.annual;
+    return SubscriptionTier.values.firstWhere(
+      (t) => t.id == id,
+      orElse: () => SubscriptionTier.annual,
+    );
+  }
 }
 
 /// 7 天试用透明时间轴步骤 (Gentler Streak 风格)
@@ -158,6 +167,7 @@ class SubscriptionState {
   final String? errorMessage;
   final String? successMessage;
   final String? source;
+  final Map<String, ProductDetails> storeProducts;
 
   const SubscriptionState({
     this.isPlusMember = false,
@@ -169,7 +179,17 @@ class SubscriptionState {
     this.errorMessage,
     this.successMessage,
     this.source,
+    this.storeProducts = const {},
   });
+
+  /// 获取当前档位在应用商店的本地化定价（如 ¥128.00 / $24.99），若离线或未拉取到则平滑回退至预设价格
+  String getDisplayPrice(SubscriptionTier tier) {
+    final product = storeProducts[tier.id];
+    if (product != null && product.price.trim().isNotEmpty) {
+      return product.price;
+    }
+    return tier.priceFormatted;
+  }
 
   SubscriptionState copyWith({
     bool? isPlusMember,
@@ -181,6 +201,7 @@ class SubscriptionState {
     String? errorMessage,
     String? successMessage,
     String? source,
+    Map<String, ProductDetails>? storeProducts,
     bool clearError = false,
     bool clearSuccess = false,
   }) {
@@ -194,6 +215,7 @@ class SubscriptionState {
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       successMessage: clearSuccess ? null : (successMessage ?? this.successMessage),
       source: source ?? this.source,
+      storeProducts: storeProducts ?? this.storeProducts,
     );
   }
 }

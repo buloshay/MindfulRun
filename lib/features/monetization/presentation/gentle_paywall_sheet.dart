@@ -152,7 +152,7 @@ class _GentlePaywallSheetState extends ConsumerState<GentlePaywallSheet> {
                 const SizedBox(height: 22),
 
                 // 2. 核心亮点：零套路 7 天免费试用透明时间轴 (Gentler Streak 风格)
-                _buildTrialTimelineSection(palette),
+                _buildTrialTimelineSection(palette, subState),
 
                 const SizedBox(height: 24),
 
@@ -162,7 +162,36 @@ class _GentlePaywallSheetState extends ConsumerState<GentlePaywallSheet> {
                 const SizedBox(height: 24),
 
                 // 4. 三档价格锚点选择卡片 (月/年/终身)
-                _buildPricingTiersSection(palette),
+                _buildPricingTiersSection(palette, subState),
+
+                if (subState.errorMessage != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Colors.red.withOpacity(0.3),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.info_outline, size: 16, color: Colors.redAccent),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            subState.errorMessage!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.redAccent,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
 
                 const SizedBox(height: 24),
 
@@ -288,9 +317,9 @@ class _GentlePaywallSheetState extends ConsumerState<GentlePaywallSheet> {
   }
 
   /// 零套路 7 天免费试用透明时间轴 (Gentler Streak 风格)
-  Widget _buildTrialTimelineSection(PaletteToken palette) {
+  Widget _buildTrialTimelineSection(PaletteToken palette, SubscriptionState subState) {
     final steps = TrialTimelineStep.defaultSteps(
-      annualPrice: SubscriptionTier.annual.priceFormatted,
+      annualPrice: subState.getDisplayPrice(SubscriptionTier.annual),
     );
 
     return Container(
@@ -520,7 +549,7 @@ class _GentlePaywallSheetState extends ConsumerState<GentlePaywallSheet> {
   }
 
   /// 三档定价锚点选择 (月/年/终身)
-  Widget _buildPricingTiersSection(PaletteToken palette) {
+  Widget _buildPricingTiersSection(PaletteToken palette, SubscriptionState subState) {
     const tiers = SubscriptionTier.values;
 
     return Column(
@@ -617,7 +646,7 @@ class _GentlePaywallSheetState extends ConsumerState<GentlePaywallSheet> {
                         text: TextSpan(
                           children: [
                             TextSpan(
-                              text: tier.priceFormatted,
+                              text: subState.getDisplayPrice(tier),
                               style: TextStyle(
                                 fontFamily: 'Serif',
                                 fontSize: 18,
@@ -666,12 +695,13 @@ class _GentlePaywallSheetState extends ConsumerState<GentlePaywallSheet> {
   /// 核心 CTA 操作按钮
   Widget _buildPrimaryCtaButton(PaletteToken palette, SubscriptionState subState) {
     String buttonText;
+    final displayPrice = subState.getDisplayPrice(_selectedTier);
     if (_selectedTier.hasFreeTrial) {
       buttonText = '✨ 开启 7 天免费试用 (¥0)';
     } else if (_selectedTier == SubscriptionTier.monthly) {
-      buttonText = '以 ${_selectedTier.priceFormatted}/月 开启探索';
+      buttonText = '以 $displayPrice/月 开启探索';
     } else {
-      buttonText = '${_selectedTier.priceFormatted} 立即买断终身栖息地';
+      buttonText = '$displayPrice 立即买断终身栖息地';
     }
 
     final isProcessing = subState.isProcessing;

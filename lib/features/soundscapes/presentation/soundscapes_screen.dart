@@ -598,6 +598,7 @@ class _SoundscapesScreenState extends ConsumerState<SoundscapesScreen> {
                   final playback = ref.watch(audioPlaybackNotifierProvider);
                   final isPreviewing = playback.isPreviewingTheme &&
                       playback.previewThemeId == theme.id;
+                  final isPlus = ref.watch(userSettingsProvider).isPlusMember;
 
                   return Column(
                     children: [
@@ -655,9 +656,18 @@ class _SoundscapesScreenState extends ConsumerState<SoundscapesScreen> {
                       ),
                       const SizedBox(height: 6),
 
-                      // 设为聚焦或携带按钮
+                      // 设为聚焦或携带按钮 (非会员点击会员主题拦截唤起订阅墙)
                       GestureDetector(
+                        key: ValueKey('soundscape_carry_button_${theme.id}'),
                         onTap: () {
+                          if (theme.isPremium && !isPlus) {
+                            HapticsHelper.lightTap();
+                            showGentlePaywallSheet(
+                              context,
+                              triggerSource: 'soundscape_select_${theme.id}',
+                            );
+                            return;
+                          }
                           HapticsHelper.selection();
                           setState(() {
                             _focusedTheme = theme;
@@ -674,7 +684,9 @@ class _SoundscapesScreenState extends ConsumerState<SoundscapesScreen> {
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Text(
-                            isSelected ? '当前选择' : '设为携带',
+                            isSelected
+                                ? '当前选择'
+                                : (theme.isPremium && !isPlus ? '解锁携带' : '设为携带'),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
