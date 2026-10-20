@@ -39,6 +39,9 @@ class FlowSessionState {
   final bool isSimulatorEnabled; // 开发者步频模拟器开关
   final double simulatedSpm; // 模拟步频滑块值 (0 ~ 185)
   final bool isPaused; // 安全暂停/手动暂停态
+  final int? currentHeartRateBpm; // 实时检测心率 (BPM)
+  final bool isHeartRateAlert; // 是否触发心率过载降速引导 (HR > calmThreshold)
+  final int? simulatedHeartRateBpm; // 模拟心率滑块值 (BPM)
 
   const FlowSessionState({
     this.step = FlowStep.idle,
@@ -59,6 +62,9 @@ class FlowSessionState {
     this.isSimulatorEnabled = false,
     this.simulatedSpm = 130.0,
     this.isPaused = false,
+    this.currentHeartRateBpm,
+    this.isHeartRateAlert = false,
+    this.simulatedHeartRateBpm,
   });
 
   /// 预设跑前情绪清单
@@ -100,6 +106,11 @@ class FlowSessionState {
     bool? isSimulatorEnabled,
     double? simulatedSpm,
     bool? isPaused,
+    int? currentHeartRateBpm,
+    bool clearHeartRate = false,
+    bool? isHeartRateAlert,
+    int? simulatedHeartRateBpm,
+    bool clearSimulatedHeartRate = false,
   }) {
     return FlowSessionState(
       step: step ?? this.step,
@@ -122,6 +133,13 @@ class FlowSessionState {
       isSimulatorEnabled: isSimulatorEnabled ?? this.isSimulatorEnabled,
       simulatedSpm: simulatedSpm ?? this.simulatedSpm,
       isPaused: isPaused ?? this.isPaused,
+      currentHeartRateBpm: clearHeartRate
+          ? null
+          : (currentHeartRateBpm ?? this.currentHeartRateBpm),
+      isHeartRateAlert: isHeartRateAlert ?? this.isHeartRateAlert,
+      simulatedHeartRateBpm: clearSimulatedHeartRate
+          ? null
+          : (simulatedHeartRateBpm ?? this.simulatedHeartRateBpm),
     );
   }
 }

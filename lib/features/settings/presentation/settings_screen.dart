@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/palette_tokens.dart';
 import '../../../core/theme/typography_tokens.dart';
 import '../../../core/utils/haptics_helper.dart';
+import '../../health_sync/application/health_sync_service.dart';
 import '../../monetization/presentation/gentle_paywall_sheet.dart';
 import '../../onboarding/presentation/onboarding_screen.dart';
 import '../../soundscapes/application/sanctuary_timer_notifier.dart';
@@ -250,7 +251,26 @@ class SettingsScreen extends ConsumerWidget {
                 title: 'Apple Health / Health Connect 同步',
                 subtitle: '自动写入“正念时间”与运动步数，闭合健康圆环',
                 value: settings.syncHealthKitMindful,
-                onChanged: notifier.setSyncHealthKitMindful,
+                onChanged: (enabled) async {
+                  notifier.setSyncHealthKitMindful(enabled);
+                  if (enabled) {
+                    final granted = await ref
+                        .read(healthSyncServiceProvider)
+                        .requestPermissions();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            granted
+                                ? '🌿 已开启健康数据同步，跑后将记录正念分钟数'
+                                : '⚠️ 未获得系统健康权限，请在系统设置中允许访问',
+                          ),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    }
+                  }
+                },
               ),
               const Divider(height: 1, thickness: 0.5),
 

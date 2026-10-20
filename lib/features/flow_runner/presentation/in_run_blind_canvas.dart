@@ -342,6 +342,49 @@ class _InRunBlindCanvasState extends ConsumerState<InRunBlindCanvas>
           const SizedBox(height: 12),
         ],
 
+        // 心率过载平复微提示 (HR > calmThreshold 时温和浮现，引导降速)
+        if (state.isHeartRateAlert && state.currentHeartRateBpm != null) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            decoration: BoxDecoration(
+              color: palette.isDark
+                  ? const Color(0xFF332022).withOpacity(0.9)
+                  : const Color(0xFFFDECEE).withOpacity(0.95),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: const Color(0xFFE57373).withOpacity(0.6),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.12),
+                  blurRadius: 16,
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.favorite_rounded,
+                  size: 16,
+                  color: Color(0xFFE57373),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '心率偏高 (${state.currentHeartRateBpm} BPM) · 放慢呼吸，声景已转深邃',
+                  style: TextStyle(
+                    color: palette.accentText,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+
         // 混音平衡微提示 (上下滑动时浮现 1.5s)
         AnimatedOpacity(
           opacity: _showMixHint ? 1.0 : 0.0,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pedometer/pedometer.dart';
 import '../../../core/database/database_repository.dart';
@@ -10,6 +11,9 @@ import '../../audio_engine/application/adaptive_audio_service.dart';
 import '../../audio_engine/application/audio_session_manager.dart';
 import '../../audio_engine/data/soundscape_catalog.dart';
 import '../../audio_engine/domain/audio_stem_targets.dart';
+import '../../health_sync/application/health_sync_service.dart';
+import '../../settings/application/user_settings_notifier.dart';
+import '../../settings/domain/user_settings_model.dart';
 import '../domain/run_session_state.dart';
 
 /// Tab 1「当下 (Flow)」全生命周期状态机控制器
@@ -18,17 +22,22 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
   final DatabaseRepository? _repository;
   final HomeWidgetService? _homeWidgetService;
   final AudioSessionManager? _sessionManager;
+  final HealthSyncService? _healthService;
+  final UserSettingsModel Function()? _getUserSettings;
   Timer? _sessionTimer;
   final List<double> _runningSpmSamples = [];
   StreamSubscription<StepCount>? _stepSub;
   int? _lastHardwareStepCount;
   DateTime? _lastHardwareStepTime;
+  DateTime? _sessionStartTime;
 
   FlowSessionNotifier(
     this._audioService, [
     this._repository,
     this._homeWidgetService,
     this._sessionManager,
+    this._healthService,
+    this._getUserSettings,
   ]) : super(const FlowSessionState()) {
     // 监听底层音频与步频服务的实时结果
     _audioService.addListener(_onAudioServiceUpdate);
@@ -113,6 +122,7 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
 
   /// 触发长按起跑跃迁 (S1 -> S2 -> S3)
   Future<void> startLaunching() async {
+    _sessionStartTime = DateTime.now();
     HapticsHelper.launchSuccess();
     state = state.copyWith(
       step: FlowStep.launching,
@@ -129,9 +139,15 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
       mood: state.selectedPreMood,
     );
 
-    // 如果模拟器处于激活态，注入初始步频
+    // 如果模拟器处于激活态，注入初始步频与模拟心率
     if (state.isSimulatorEnabled) {
-      _audioService.feedCadence(state.simulatedSpm);
+      if (state.simulatedHeartRateBpm != null) {
+        _applyHeartRate(state.simulatedHeartRateBpm!);
+      }
+      _audioService.feedCadence(
+        state.simulatedSpm,
+        heartRateBpm: state.simulatedHeartRateBpm,
+      );
     }
 
     // 1.2s~1.5s 膨胀淡入后自动进入 S3: InRunFlow
@@ -150,15 +166,20 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     );
     _startSessionTimer();
     _startHardwarePedometer();
+    _startHeartRateMonitoring();
   }
 
   /// 取消起跑长按
   void cancelLaunch() {
     if (!mounted) return;
     _stopHardwarePedometer();
+    _stopHeartRateMonitoring();
+    _sessionStartTime = null;
     state = state.copyWith(
       step: FlowStep.idle,
       launchHoldProgress: 0.0,
+      clearHeartRate: true,
+      isHeartRateAlert: false,
     );
   }
 
@@ -234,6 +255,7 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     if (state.step != FlowStep.inRunFlow || state.isPaused) return;
 
     _sessionTimer?.cancel();
+    _stopHeartRateMonitoring();
     HapticsHelper.lightTap();
     state = state.copyWith(isPaused: true);
     await _audioService.pauseSession();
@@ -248,12 +270,14 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     state = state.copyWith(isPaused: false);
     await _audioService.resumeSession();
     _startSessionTimer();
+    _startHeartRateMonitoring();
   }
 
   /// 结束跑步会话：跃迁至跑后情绪回访态 (S3 -> S4)
   Future<void> finishRunSession() async {
     _sessionTimer?.cancel();
     _stopHardwarePedometer();
+    _stopHeartRateMonitoring();
     HapticsHelper.finishPulse();
 
     // 触发结束专属风铃泛音
@@ -284,7 +308,27 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     HapticsHelper.lightTap();
     _sessionTimer?.cancel();
     _stopHardwarePedometer();
+    _stopHeartRateMonitoring();
     await _audioService.stopSession();
+
+    final runStartTime = _sessionStartTime ??
+        DateTime.now().subtract(state.elapsedDuration);
+    final runEndTime = DateTime.now();
+
+    // 跑后将正念时长写入 Apple Health / Google Health Connect
+    final settings = _getUserSettings?.call();
+    final shouldSyncHealth = settings?.syncHealthKitMindful ?? true;
+    if (shouldSyncHealth && _healthService != null) {
+      try {
+        await _healthService.writeMindfulSession(
+          startTime: runStartTime,
+          endTime: runEndTime,
+        );
+      } catch (e) {
+        debugPrint('⚠️ [FlowSessionNotifier] writeMindfulSession 异常: $e');
+      }
+    }
+    _sessionStartTime = null;
 
     SaveSessionResult? saveResult;
     if (_repository != null) {
@@ -333,6 +377,7 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
       targetDurationMinutes: state.targetDurationMinutes,
       isSimulatorEnabled: state.isSimulatorEnabled,
       simulatedSpm: state.simulatedSpm,
+      simulatedHeartRateBpm: state.simulatedHeartRateBpm,
     );
 
     return saveResult;
@@ -350,12 +395,21 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     state = state.copyWith(isSimulatorEnabled: enabled);
     if (enabled) {
       _stopHardwarePedometer();
+      _stopHeartRateMonitoring();
       if (state.step == FlowStep.inRunFlow || state.step == FlowStep.launching) {
-        _audioService.feedCadence(state.simulatedSpm);
+        final simulatedHr = state.simulatedHeartRateBpm;
+        if (simulatedHr != null) {
+          _applyHeartRate(simulatedHr);
+        }
+        _audioService.feedCadence(
+          state.simulatedSpm,
+          heartRateBpm: simulatedHr,
+        );
       }
     } else {
       if (state.step == FlowStep.inRunFlow) {
         _startHardwarePedometer();
+        _startHeartRateMonitoring();
       }
     }
   }
@@ -366,8 +420,72 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     state = state.copyWith(simulatedSpm: clamped);
     if (state.isSimulatorEnabled &&
         (state.step == FlowStep.inRunFlow || state.step == FlowStep.launching)) {
-      _audioService.feedCadence(clamped);
+      _audioService.feedCadence(
+        clamped,
+        heartRateBpm: state.currentHeartRateBpm,
+      );
     }
+  }
+
+  /// 开发者滑动调节模拟心率 (BPM)
+  void setSimulatedHeartRate(int? bpm) {
+    if (bpm == null) {
+      state = state.copyWith(
+        clearSimulatedHeartRate: true,
+        clearHeartRate: true,
+        isHeartRateAlert: false,
+      );
+      if (state.step == FlowStep.inRunFlow || state.step == FlowStep.launching) {
+        _audioService.feedCadence(state.smoothedSpm, heartRateBpm: null);
+      }
+      return;
+    }
+    final clamped = bpm.clamp(40, 220);
+    state = state.copyWith(simulatedHeartRateBpm: clamped);
+    if (state.isSimulatorEnabled &&
+        (state.step == FlowStep.inRunFlow || state.step == FlowStep.launching)) {
+      _applyHeartRate(clamped);
+    }
+  }
+
+  void _startHeartRateMonitoring() {
+    final settings = _getUserSettings?.call();
+    final syncEnabled = settings?.syncHealthKitMindful ?? true;
+    if (!syncEnabled || _healthService == null) return;
+
+    _healthService.startHeartRateSampling(
+      interval: const Duration(seconds: 5),
+      startTime: _sessionStartTime ?? DateTime.now(),
+      onHeartRate: _onHeartRateSampled,
+    );
+  }
+
+  void _onHeartRateSampled(int bpm) {
+    if (!mounted || state.step != FlowStep.inRunFlow) return;
+    if (state.isSimulatorEnabled && state.simulatedHeartRateBpm != null) {
+      return;
+    }
+    _applyHeartRate(bpm);
+  }
+
+  void _applyHeartRate(int bpm) {
+    final settings = _getUserSettings?.call();
+    final threshold = settings?.calmHeartRateThreshold ?? 165;
+    final isAlert = bpm > threshold;
+
+    state = state.copyWith(
+      currentHeartRateBpm: bpm,
+      isHeartRateAlert: isAlert,
+    );
+
+    _audioService.feedCadence(
+      state.smoothedSpm,
+      heartRateBpm: bpm,
+    );
+  }
+
+  void _stopHeartRateMonitoring() {
+    _healthService?.stopHeartRateSampling();
   }
 
   void _startHardwarePedometer() {
@@ -397,7 +515,11 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
       if (deltaMs > 300 && deltaSteps >= 0) {
         final deltaSeconds = deltaMs / 1000.0;
         final instantaneousSpm = (deltaSteps / deltaSeconds) * 60.0;
-        _audioService.feedCadence(instantaneousSpm, dtSeconds: deltaSeconds);
+        _audioService.feedCadence(
+          instantaneousSpm,
+          dtSeconds: deltaSeconds,
+          heartRateBpm: state.currentHeartRateBpm,
+        );
         _lastHardwareStepCount = event.steps;
         _lastHardwareStepTime = event.timeStamp;
       }
@@ -416,6 +538,7 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
 
   @override
   void dispose() {
+    _stopHeartRateMonitoring();
     _sessionManager?.removeSafePauseListener(_onSafePauseRequested);
     _sessionTimer?.cancel();
     _stopHardwarePedometer();
@@ -424,12 +547,20 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
   }
 }
 
-/// 跑步核心会话状态 Provider (打通 DatabaseRepository 与 HomeWidgetService)
+/// 跑步核心会话状态 Provider (打通 DatabaseRepository、HomeWidgetService、HealthSyncService 与 UserSettings)
 final flowSessionProvider =
     StateNotifierProvider<FlowSessionNotifier, FlowSessionState>((ref) {
   final audioService = ref.watch(adaptiveAudioServiceProvider);
   final sessionManager = ref.watch(audioSessionManagerProvider);
   final repo = ref.watch(databaseRepositoryProvider);
   final widgetService = ref.watch(homeWidgetServiceProvider);
-  return FlowSessionNotifier(audioService, repo, widgetService, sessionManager);
+  final healthService = ref.watch(healthSyncServiceProvider);
+  return FlowSessionNotifier(
+    audioService,
+    repo,
+    widgetService,
+    sessionManager,
+    healthService,
+    () => ref.read(userSettingsProvider),
+  );
 });

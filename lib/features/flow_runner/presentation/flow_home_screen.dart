@@ -916,6 +916,95 @@ class _FlowHomeScreenState extends ConsumerState<FlowHomeScreen>
             }).toList(),
           ),
 
+          if (state.step == FlowStep.inRunFlow) ...[
+            const SizedBox(height: 10),
+
+            // 模拟心率数值显示
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  state.simulatedHeartRateBpm != null
+                      ? '模拟心率: ${state.simulatedHeartRateBpm} BPM'
+                      : '模拟心率: 未接入',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: state.isHeartRateAlert
+                        ? const Color(0xFFE57373)
+                        : palette.accentText,
+                  ),
+                ),
+                if (state.isHeartRateAlert)
+                  const Text(
+                    '⚠️ 降速保护中',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFE57373),
+                    ),
+                  ),
+              ],
+            ),
+
+            // 模拟心率滑块 (60 ~ 200 BPM)
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 3,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+              ),
+              child: Slider(
+                value: (state.simulatedHeartRateBpm ?? 120).toDouble().clamp(60.0, 200.0),
+                min: 60.0,
+                max: 200.0,
+                activeColor: state.isHeartRateAlert
+                    ? const Color(0xFFE57373)
+                    : palette.orbPrimary,
+                inactiveColor: palette.accentText.withOpacity(0.15),
+                onChanged: (val) {
+                  ref.read(flowSessionProvider.notifier).setSimulatedHeartRate(val.round());
+                },
+              ),
+            ),
+
+            // 心率快捷档位预设
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                (120, '常态 120'),
+                (155, '热身 155'),
+                (172, '超标 172 ⚠️'),
+                (null, '重置'),
+              ].map((p) {
+                final isOverload = p.$1 != null && p.$1! > 165;
+                return GestureDetector(
+                  onTap: () {
+                    ref.read(flowSessionProvider.notifier).setSimulatedHeartRate(p.$1);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: isOverload
+                          ? const Color(0xFFE57373).withOpacity(0.2)
+                          : palette.accentText.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      p.$2,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: isOverload
+                            ? const Color(0xFFE57373)
+                            : palette.accentText,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+
           const SizedBox(height: 8),
 
           // 状态监视标签

@@ -134,10 +134,10 @@ class CadenceFilter {
             0.15 * math.sin(intensity * math.pi * 0.5))
         .clamp(0.30, 1.0);
     final double filterFactor = _smoothstep(0.0, 0.65, intensity);
-    final double ambienceCutoffHz =
+    final double rawAmbienceCutoffHz =
         420.0 * math.pow(16000.0 / 420.0, filterFactor);
 
-    // 6. 轨道 2：氛围铺垫层增益与心率过载保护
+    // 6. 轨道 2：氛围铺垫层增益与心率过载保护 (HR > calmHeartRateThreshold 时，混响升至 0.78，高频限 1200Hz)
     final bool isHrHigh =
         heartRateBpm != null && heartRateBpm > calmHeartRateThreshold;
     final double basePad = mixWithExternalAudio
@@ -147,6 +147,8 @@ class CadenceFilter {
         (basePad + 0.08 * math.sin(_elapsedSeconds * 0.05)).clamp(0.10, 0.95);
     final double padReverbWet =
         isHrHigh ? 0.78 : (0.35 + (1.0 - intensity) * 0.25);
+    final double ambienceCutoffHz =
+        isHrHigh ? math.min(1200.0, rawAmbienceCutoffHz) : rawAmbienceCutoffHz;
 
     // 7. 轨道 3：律动脉冲层增益与半倍频变速比率
     final double pulseEnvelope = _motionState == MotionState.flowJog
