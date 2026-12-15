@@ -12,6 +12,9 @@ import '../../../core/utils/haptics_helper.dart';
 import '../../audio_engine/application/adaptive_audio_service.dart';
 import '../../monetization/presentation/gentle_paywall_sheet.dart';
 import '../../settings/application/user_settings_notifier.dart';
+import '../../trajectory/domain/gps_point.dart';
+import '../../trajectory/domain/route_normalizer.dart';
+import '../../trajectory/domain/spline_path_generator.dart';
 import '../application/flow_session_notifier.dart';
 import '../domain/run_session_state.dart';
 
@@ -35,6 +38,7 @@ class FrequencyCardSheetState extends ConsumerState<FrequencyCardSheet> {
   bool _isPlayingHighlightSlice = false;
   bool _isSaving = false;
   bool _showNoteInput = false;
+  bool _showAcousticRingsOverride = false;
   Uint8List? _lastExportedBytes;
 
   /// 提供给测试与外部访问最近导出的图片字节
@@ -501,26 +505,101 @@ class FrequencyCardSheetState extends ConsumerState<FrequencyCardSheet> {
                     ),
 
                     // 抽象艺术轨迹与同心声波年轮黑胶封面 (CustomPainter)
-                    Container(
-                      height: 180,
-                      margin: const EdgeInsets.symmetric(horizontal: 18),
-                      decoration: BoxDecoration(
-                        color: palette.isDark
-                            ? const Color(0xFF0D141F)
-                            : const Color(0xFFEBE8E1),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
-                        child: CustomPaint(
-                          painter: _ArtisticVinylPainter(
-                            palette: palette,
-                            resonanceSpm: state.resonanceSpm,
-                            hasGpsRoute: false,
+                    Builder(builder: (context) {
+                      final effectiveHasGps = state.hasGpsRoute &&
+                          state.simplifiedGpsPoints.length >= 2;
+                      final showRings =
+                          _showAcousticRingsOverride || !effectiveHasGps;
+
+                      return GestureDetector(
+                        onTap: effectiveHasGps
+                            ? () {
+                                HapticsHelper.lightTap();
+                                setState(() {
+                                  _showAcousticRingsOverride =
+                                      !_showAcousticRingsOverride;
+                                });
+                              }
+                            : null,
+                        child: Container(
+                          height: 180,
+                          margin: const EdgeInsets.symmetric(horizontal: 18),
+                          decoration: BoxDecoration(
+                            color: palette.isDark
+                                ? const Color(0xFF0D141F)
+                                : const Color(0xFFEBE8E1),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(20),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                CustomPaint(
+                                  painter: _ArtisticVinylPainter(
+                                    palette: palette,
+                                    resonanceSpm: state.resonanceSpm,
+                                    hasGpsRoute: effectiveHasGps,
+                                    routePoints: state.simplifiedGpsPoints,
+                                    showAcousticRingsOnly: showRings,
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 12,
+                                  right: 12,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: (palette.isDark
+                                              ? Colors.black
+                                              : Colors.white)
+                                          .withOpacity(0.55),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: palette.accentText
+                                            .withOpacity(0.18),
+                                        width: 0.6,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          showRings
+                                              ? Icons.album_outlined
+                                              : Icons.auto_awesome,
+                                          size: 11,
+                                          color: palette.accentText
+                                              .withOpacity(0.85),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          effectiveHasGps
+                                              ? (showRings
+                                                  ? '声波年轮 · 轻触看轨迹'
+                                                  : '发光隐私轨迹 · 轻触切换')
+                                              : '声波年轮 · 零GPS模式',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            letterSpacing: 0.2,
+                                            fontWeight: FontWeight.w500,
+                                            color: palette.accentText
+                                                .withOpacity(0.85),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                    }),
 
                     const SizedBox(height: 16),
 
@@ -937,16 +1016,20 @@ class FrequencyCardSheetState extends ConsumerState<FrequencyCardSheet> {
   }
 }
 
-/// 绘制生成式黑胶年轮与艺术发光轨迹曲线（室内无 GPS 模式下稳定渲染同心声波年轮）
+/// 绘制生成式黑胶年轮与发光平滑隐私轨迹曲线
 class _ArtisticVinylPainter extends CustomPainter {
   final PaletteToken palette;
   final double resonanceSpm;
   final bool hasGpsRoute;
+  final List<GpsPoint> routePoints;
+  final bool showAcousticRingsOnly;
 
   _ArtisticVinylPainter({
     required this.palette,
     required this.resonanceSpm,
     this.hasGpsRoute = false,
+    this.routePoints = const [],
+    this.showAcousticRingsOnly = false,
   });
 
   @override
@@ -969,88 +1052,185 @@ class _ArtisticVinylPainter extends CustomPainter {
       ).createShader(glowRect);
     canvas.drawCircle(center, maxRadius * 1.1, glowPaint);
 
-    // 1. 同心声波年轮圆环 (Concentric Acoustic Growth Rings)
-    // 圈数与间距结合共鸣步频 (120~180 SPM) 计算
-    final validSpm = resonanceSpm > 0 ? resonanceSpm.clamp(60.0, 200.0) : 135.0;
-    final ringCount = ((validSpm - 60) / 18).clamp(5, 9).round();
+    final shouldDrawGpsRoute =
+        hasGpsRoute && routePoints.length >= 2 && !showAcousticRingsOnly;
 
-    for (int i = 1; i <= ringCount; i++) {
-      final radius = (maxRadius / (ringCount + 1)) * i;
-      final opacity = (0.04 * i).clamp(0.04, 0.32);
-
-      // 绘制带微正弦振幅的声波凹槽圆环
-      final ringPath = Path();
-      const int segments = 72;
-      for (int s = 0; s <= segments; s++) {
-        final theta = (s / segments) * 2 * math.pi;
-        // 声波微扰动：在无 GPS 时体现步频声波共振质感
-        final waveDelta = math.sin(theta * 6.0 + i) * (0.8 + 0.15 * i);
-        final r = (radius + waveDelta).clamp(2.0, maxRadius);
-        final x = center.dx + r * math.cos(theta);
-        final y = center.dy + r * math.sin(theta);
-        if (s == 0) {
-          ringPath.moveTo(x, y);
-        } else {
-          ringPath.lineTo(x, y);
-        }
+    if (shouldDrawGpsRoute) {
+      // 1. 轨迹模式下的微光黑胶质感底环 (Subtle Vinyl Texture Grooves)
+      for (int i = 1; i <= 4; i++) {
+        final radius = (maxRadius / 5) * i;
+        final ringPaint = Paint()
+          ..color = palette.accentText.withOpacity(0.04 * i)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8;
+        canvas.drawCircle(center, radius, ringPaint);
       }
-      ringPath.close();
 
-      final ringPaint = Paint()
-        ..color = palette.accentText.withOpacity(opacity)
+      // 2. 轨迹坐标归一化与平滑三次贝塞尔样条生成
+      final normalizedPoints = RouteNormalizer.normalize(
+        routePoints,
+        canvasSize: size,
+        padding: 24.0,
+      );
+      final splinePath =
+          SplinePathGenerator.generateSplinePath(normalizedPoints);
+
+      // 3. 多层呼吸发光绘制 (Multi-layer Luminous Glow)
+      // 3.1 外层弥散光晕 (Soft Outer Aura)
+      final outerGlowPaint = Paint()
+        ..color = palette.orbPrimary.withOpacity(0.35)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.9;
-      canvas.drawPath(ringPath, ringPaint);
+        ..strokeWidth = 8.5
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+      canvas.drawPath(splinePath, outerGlowPaint);
+
+      // 3.2 中层能量弧 (Vibrant Mid Glow)
+      final midGlowPaint = Paint()
+        ..color = palette.orbSecondary.withOpacity(0.55)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
+      canvas.drawPath(splinePath, midGlowPaint);
+
+      // 3.3 内核锐利主渐变线 (Core Gradient Ribbon)
+      final bounds = splinePath.getBounds();
+      final gradientRect = bounds.isEmpty
+          ? Rect.fromLTWH(0, 0, size.width, size.height)
+          : bounds.inflate(10.0);
+      final coreLinePaint = Paint()
+        ..shader = LinearGradient(
+          colors: [
+            palette.orbPrimary,
+            palette.orbSecondary,
+            palette.accentText,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ).createShader(gradientRect)
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 2.4;
+      canvas.drawPath(splinePath, coreLinePaint);
+
+      // 3.4 起点微芒圆环与终点完满星芒
+      if (normalizedPoints.isNotEmpty) {
+        final startPt = normalizedPoints.first;
+        final endPt = normalizedPoints.last;
+
+        // 起点：晨光微芒
+        final startHaloPaint = Paint()
+          ..color = palette.orbPrimary.withOpacity(0.35)
+          ..style = PaintingStyle.fill;
+        canvas.drawCircle(startPt, 6.0, startHaloPaint);
+        final startCorePaint = Paint()
+          ..color = palette.accentText
+          ..style = PaintingStyle.fill;
+        canvas.drawCircle(startPt, 2.8, startCorePaint);
+
+        // 终点：完满归航光斑
+        final endHaloPaint = Paint()
+          ..color = palette.orbSecondary.withOpacity(0.5)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+        canvas.drawCircle(endPt, 8.5, endHaloPaint);
+        final endCorePaint = Paint()
+          ..color = palette.orbSecondary
+          ..style = PaintingStyle.fill;
+        canvas.drawCircle(endPt, 4.0, endCorePaint);
+        final endWhiteDotPaint = Paint()
+          ..color = Colors.white.withOpacity(0.9)
+          ..style = PaintingStyle.fill;
+        canvas.drawCircle(endPt, 1.8, endWhiteDotPaint);
+      }
+    } else {
+      // 1. 同心声波年轮圆环 (Concentric Acoustic Growth Rings)
+      final validSpm =
+          resonanceSpm > 0 ? resonanceSpm.clamp(60.0, 200.0) : 135.0;
+      final ringCount = ((validSpm - 60) / 18).clamp(5, 9).round();
+
+      for (int i = 1; i <= ringCount; i++) {
+        final radius = (maxRadius / (ringCount + 1)) * i;
+        final opacity = (0.04 * i).clamp(0.04, 0.32);
+
+        // 绘制带微正弦振幅的声波凹槽圆环
+        final ringPath = Path();
+        const int segments = 72;
+        for (int s = 0; s <= segments; s++) {
+          final theta = (s / segments) * 2 * math.pi;
+          // 声波微扰动：在无 GPS 时体现步频声波共振质感
+          final waveDelta = math.sin(theta * 6.0 + i) * (0.8 + 0.15 * i);
+          final r = (radius + waveDelta).clamp(2.0, maxRadius);
+          final x = center.dx + r * math.cos(theta);
+          final y = center.dy + r * math.sin(theta);
+          if (s == 0) {
+            ringPath.moveTo(x, y);
+          } else {
+            ringPath.lineTo(x, y);
+          }
+        }
+        ringPath.close();
+
+        final ringPaint = Paint()
+          ..color = palette.accentText.withOpacity(opacity)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.9;
+        canvas.drawPath(ringPath, ringPaint);
+      }
+
+      // 2. 黑胶唱片中心唱心孔与金属同心同轴环
+      final centerCorePaint =
+          Paint()..color = palette.orbSecondary.withOpacity(0.85);
+      canvas.drawCircle(center, 9.0, centerCorePaint);
+
+      final innerSpindlePaint = Paint()
+        ..color = palette.accentText.withOpacity(0.65)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2;
+      canvas.drawCircle(center, 3.5, innerSpindlePaint);
+
+      // 3. 唯美心流呼吸辅助丝带 (Acoustic Flow Wave)
+      final path = Path();
+      path.moveTo(size.width * 0.12, size.height * 0.76);
+      path.cubicTo(
+        size.width * 0.28,
+        size.height * 0.18,
+        size.width * 0.58,
+        size.height * 0.88,
+        size.width * 0.88,
+        size.height * 0.32,
+      );
+
+      final pathGlowPaint = Paint()
+        ..color = palette.orbPrimary.withOpacity(0.38)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6.5
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
+      canvas.drawPath(path, pathGlowPaint);
+
+      final pathLinePaint = Paint()
+        ..shader = LinearGradient(
+          colors: [
+            palette.orbPrimary,
+            palette.orbSecondary,
+          ],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.4;
+      canvas.drawPath(path, pathLinePaint);
     }
-
-    // 2. 黑胶唱片中心唱心孔与金属同心同轴环
-    final centerCorePaint = Paint()..color = palette.orbSecondary.withOpacity(0.85);
-    canvas.drawCircle(center, 9.0, centerCorePaint);
-
-    final innerSpindlePaint = Paint()
-      ..color = palette.accentText.withOpacity(0.65)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    canvas.drawCircle(center, 3.5, innerSpindlePaint);
-
-    // 3. 抽象发光艺术心流轨迹贝塞尔曲线 (Luminous Flow Ribbon)
-    final path = Path();
-    path.moveTo(size.width * 0.12, size.height * 0.76);
-    path.cubicTo(
-      size.width * 0.28,
-      size.height * 0.18,
-      size.width * 0.58,
-      size.height * 0.88,
-      size.width * 0.88,
-      size.height * 0.32,
-    );
-
-    // 曲线弥散光晕 (Outer Glow)
-    final pathGlowPaint = Paint()
-      ..color = palette.orbPrimary.withOpacity(0.38)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6.5
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
-    canvas.drawPath(path, pathGlowPaint);
-
-    // 曲线主体 (Inner Crisp Gradient Line)
-    final pathLinePaint = Paint()
-      ..shader = LinearGradient(
-        colors: [
-          palette.orbPrimary,
-          palette.orbSecondary,
-        ],
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 2.4;
-    canvas.drawPath(path, pathLinePaint);
   }
 
   @override
   bool shouldRepaint(covariant _ArtisticVinylPainter oldDelegate) {
     return oldDelegate.palette.id != palette.id ||
         oldDelegate.resonanceSpm != resonanceSpm ||
-        oldDelegate.hasGpsRoute != hasGpsRoute;
+        oldDelegate.hasGpsRoute != hasGpsRoute ||
+        oldDelegate.showAcousticRingsOnly != showAcousticRingsOnly ||
+        oldDelegate.routePoints.length != routePoints.length;
   }
 }

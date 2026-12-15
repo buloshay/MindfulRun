@@ -7,6 +7,7 @@ import '../../../core/theme/typography_tokens.dart';
 import '../../../core/utils/haptics_helper.dart';
 import '../../../core/utils/weather_time_context.dart';
 import '../../audio_engine/domain/audio_stem_targets.dart';
+import '../../trajectory/domain/gps_point.dart';
 import '../application/flow_session_notifier.dart';
 import '../domain/run_session_state.dart';
 import 'frequency_card_sheet.dart';
@@ -1004,6 +1005,97 @@ class _FlowHomeScreenState extends ConsumerState<FlowHomeScreen>
               }).toList(),
             ),
           ],
+
+          const SizedBox(height: 10),
+
+          // 模拟 GPS 轨迹预设 (一键注入优美的心流闭环慢跑轨迹)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '模拟 GPS 轨迹: ${state.hasGpsRoute ? '已载入 (${state.simplifiedGpsPoints.length} 点)' : '无'}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: palette.accentText,
+                ),
+              ),
+              GestureDetector(
+                onTap: () {
+                  HapticsHelper.lightTap();
+                  if (state.hasGpsRoute) {
+                    ref
+                        .read(flowSessionProvider.notifier)
+                        .setSimulatedGpsRoute([]);
+                  } else {
+                    final now = DateTime.now();
+                    const baseLat = 31.2304;
+                    const baseLon = 121.4737;
+                    final samplePoints = [
+                      GpsPoint(
+                        latitude: baseLat,
+                        longitude: baseLon,
+                        timestamp: now,
+                      ),
+                      GpsPoint(
+                        latitude: baseLat + 0.0018,
+                        longitude: baseLon + 0.0012,
+                        timestamp: now.add(const Duration(minutes: 2)),
+                      ),
+                      GpsPoint(
+                        latitude: baseLat + 0.0035,
+                        longitude: baseLon + 0.0008,
+                        timestamp: now.add(const Duration(minutes: 5)),
+                      ),
+                      GpsPoint(
+                        latitude: baseLat + 0.0042,
+                        longitude: baseLon - 0.0015,
+                        timestamp: now.add(const Duration(minutes: 8)),
+                      ),
+                      GpsPoint(
+                        latitude: baseLat + 0.0028,
+                        longitude: baseLon - 0.0032,
+                        timestamp: now.add(const Duration(minutes: 11)),
+                      ),
+                      GpsPoint(
+                        latitude: baseLat + 0.0008,
+                        longitude: baseLon - 0.0022,
+                        timestamp: now.add(const Duration(minutes: 14)),
+                      ),
+                      GpsPoint(
+                        latitude: baseLat,
+                        longitude: baseLon,
+                        timestamp: now.add(const Duration(minutes: 16)),
+                      ),
+                    ];
+                    ref
+                        .read(flowSessionProvider.notifier)
+                        .setSimulatedGpsRoute(samplePoints);
+                  }
+                },
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: state.hasGpsRoute
+                        ? palette.orbPrimary.withOpacity(0.2)
+                        : palette.accentText.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    state.hasGpsRoute ? '清除轨迹' : '注入心流轨迹',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: state.hasGpsRoute
+                          ? palette.orbPrimary
+                          : palette.accentText,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
 
           const SizedBox(height: 8),
 

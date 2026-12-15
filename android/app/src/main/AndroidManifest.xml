@@ -13,6 +13,10 @@
     <uses-permission android:name="android.permission.health.WRITE_STEPS" />
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
 
+    <!-- Location Permissions for GPS privacy trajectory -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
     <application
         android:label="MindfulRun"
         android:name="${applicationName}"

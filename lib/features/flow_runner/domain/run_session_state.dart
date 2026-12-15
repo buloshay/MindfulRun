@@ -1,5 +1,6 @@
 import '../../audio_engine/data/soundscape_catalog.dart';
 import '../../audio_engine/domain/audio_stem_targets.dart';
+import '../../trajectory/domain/gps_point.dart';
 
 /// Tab 1「当下 (Flow)」核心 5 态交互状态
 enum FlowStep {
@@ -42,6 +43,9 @@ class FlowSessionState {
   final int? currentHeartRateBpm; // 实时检测心率 (BPM)
   final bool isHeartRateAlert; // 是否触发心率过载降速引导 (HR > calmThreshold)
   final int? simulatedHeartRateBpm; // 模拟心率滑块值 (BPM)
+  final List<GpsPoint> gpsRoutePoints; // 伴跑期间实时采样的原始 GPS 轨迹点
+  final List<GpsPoint> simplifiedGpsPoints; // 经道格拉斯-普克抽稀后的核心轨迹点
+  final bool hasGpsRoute; // 是否包含有效 GPS 隐私轨迹
 
   const FlowSessionState({
     this.step = FlowStep.idle,
@@ -65,6 +69,9 @@ class FlowSessionState {
     this.currentHeartRateBpm,
     this.isHeartRateAlert = false,
     this.simulatedHeartRateBpm,
+    this.gpsRoutePoints = const [],
+    this.simplifiedGpsPoints = const [],
+    this.hasGpsRoute = false,
   });
 
   /// 预设跑前情绪清单
@@ -111,6 +118,9 @@ class FlowSessionState {
     bool? isHeartRateAlert,
     int? simulatedHeartRateBpm,
     bool clearSimulatedHeartRate = false,
+    List<GpsPoint>? gpsRoutePoints,
+    List<GpsPoint>? simplifiedGpsPoints,
+    bool? hasGpsRoute,
   }) {
     return FlowSessionState(
       step: step ?? this.step,
@@ -140,6 +150,9 @@ class FlowSessionState {
       simulatedHeartRateBpm: clearSimulatedHeartRate
           ? null
           : (simulatedHeartRateBpm ?? this.simulatedHeartRateBpm),
+      gpsRoutePoints: gpsRoutePoints ?? this.gpsRoutePoints,
+      simplifiedGpsPoints: simplifiedGpsPoints ?? this.simplifiedGpsPoints,
+      hasGpsRoute: hasGpsRoute ?? this.hasGpsRoute,
     );
   }
 }

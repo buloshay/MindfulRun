@@ -32,6 +32,8 @@
 	<string>MindfulRun 需要读取您的步数与心率数据，以便在您运动过快时平缓音频节奏，呵护身心健康。</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>MindfulRun 会将您的跑步与正念慢走时长记录同步至 Apple 健康（正念分钟数），帮您沉淀日常觉察与习惯节律。</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>MindfulRun 在您慢跑期间记录地理轨迹点，仅用于在跑后生成极简发光抽象艺术曲线（不显示真实地图底图，严格保护您的家庭住址隐私）。</string>
 	<key>NSMotionUsageDescription</key>
 	<string>MindfulRun 需要使用运动与健身传感器，在您慢跑与散步时实时感应步频（SPM），让自适应环境音景与您的步伐同频呼吸。</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

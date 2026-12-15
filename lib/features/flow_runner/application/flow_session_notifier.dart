@@ -14,6 +14,9 @@ import '../../audio_engine/domain/audio_stem_targets.dart';
 import '../../health_sync/application/health_sync_service.dart';
 import '../../settings/application/user_settings_notifier.dart';
 import '../../settings/domain/user_settings_model.dart';
+import '../../trajectory/application/location_tracking_service.dart';
+import '../../trajectory/domain/douglas_peucker_simplifier.dart';
+import '../../trajectory/domain/gps_point.dart';
 import '../domain/run_session_state.dart';
 
 /// Tab 1「当下 (Flow)」全生命周期状态机控制器
@@ -24,8 +27,10 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
   final AudioSessionManager? _sessionManager;
   final HealthSyncService? _healthService;
   final UserSettingsModel Function()? _getUserSettings;
+  final LocationTrackingService? _locationService;
   Timer? _sessionTimer;
   final List<double> _runningSpmSamples = [];
+  final List<GpsPoint> _sessionGpsPoints = [];
   StreamSubscription<StepCount>? _stepSub;
   int? _lastHardwareStepCount;
   DateTime? _lastHardwareStepTime;
@@ -38,6 +43,7 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     this._sessionManager,
     this._healthService,
     this._getUserSettings,
+    this._locationService,
   ]) : super(const FlowSessionState()) {
     // 监听底层音频与步频服务的实时结果
     _audioService.addListener(_onAudioServiceUpdate);
@@ -153,12 +159,12 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     // 1.2s~1.5s 膨胀淡入后自动进入 S3: InRunFlow
     await Future.delayed(const Duration(milliseconds: 1400));
     if (mounted && state.step == FlowStep.launching) {
-      completeLaunch();
+      await completeLaunch();
     }
   }
 
   /// 膨胀过渡完成，正式进入伴跑态 (S3: InRunFlow)
-  void completeLaunch() {
+  Future<void> completeLaunch() async {
     if (!mounted) return;
     state = state.copyWith(
       step: FlowStep.inRunFlow,
@@ -167,6 +173,7 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     _startSessionTimer();
     _startHardwarePedometer();
     _startHeartRateMonitoring();
+    await _startLocationTracking();
   }
 
   /// 取消起跑长按
@@ -174,6 +181,8 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     if (!mounted) return;
     _stopHardwarePedometer();
     _stopHeartRateMonitoring();
+    _stopLocationTracking();
+    _sessionGpsPoints.clear();
     _sessionStartTime = null;
     state = state.copyWith(
       step: FlowStep.idle,
@@ -256,6 +265,7 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
 
     _sessionTimer?.cancel();
     _stopHeartRateMonitoring();
+    _stopLocationTracking();
     HapticsHelper.lightTap();
     state = state.copyWith(isPaused: true);
     await _audioService.pauseSession();
@@ -271,6 +281,7 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     await _audioService.resumeSession();
     _startSessionTimer();
     _startHeartRateMonitoring();
+    await _startLocationTracking();
   }
 
   /// 结束跑步会话：跃迁至跑后情绪回访态 (S3 -> S4)
@@ -278,16 +289,24 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     _sessionTimer?.cancel();
     _stopHardwarePedometer();
     _stopHeartRateMonitoring();
+    _stopLocationTracking();
     HapticsHelper.finishPulse();
 
     // 触发结束专属风铃泛音
     await _audioService.triggerSparkle();
+
+    final rawGps = List<GpsPoint>.from(_sessionGpsPoints);
+    final simplified = DouglasPeuckerSimplifier.simplify(rawGps);
+    final hasGps = simplified.length >= 2;
 
     state = state.copyWith(
       step: FlowStep.checkOut,
       finishHoldProgress: 0.0,
       isWaitingTrafficLight: false,
       isPaused: false,
+      gpsRoutePoints: rawGps,
+      simplifiedGpsPoints: simplified,
+      hasGpsRoute: hasGps,
     );
 
     // 暂停后台高频音频循环
@@ -357,7 +376,7 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
         soundscapeThemeId: state.currentTheme.id,
         soundscapeStage: 1, // repository 会根据累积次数自适应推导并累加
         mixBalance: state.mixBalance,
-        hasGpsRoute: false,
+        hasGpsRoute: state.hasGpsRoute,
         note: note,
         highlightSnippetDurationSec: 15,
         newlyUnlockedEasterEggs: unlockedEggs,
@@ -370,6 +389,9 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
       cadenceSpm: 0.0,
       statusLabel: 'idle',
     );
+
+    _sessionGpsPoints.clear();
+    _locationService?.reset();
 
     state = FlowSessionState(
       currentTheme: state.currentTheme,
@@ -536,8 +558,43 @@ class FlowSessionNotifier extends StateNotifier<FlowSessionState> {
     _lastHardwareStepTime = null;
   }
 
+  /// 启动低功耗 GPS 轨迹采集 (尊重零 GPS 隐私模式)
+  Future<void> _startLocationTracking() async {
+    final settings = _getUserSettings?.call();
+    if (settings != null &&
+        settings.trajectoryStyle == TrajectoryStyle.acousticRings) {
+      return;
+    }
+    _sessionGpsPoints.clear();
+    _locationService?.reset();
+    await _locationService?.startTracking(
+      onPointReceived: (point) {
+        _sessionGpsPoints.add(point);
+      },
+    );
+  }
+
+  /// 暂停或停止轨迹采集
+  void _stopLocationTracking() {
+    _locationService?.stopTracking();
+  }
+
+  /// 开发者模拟器/测试注入模拟 GPS 轨迹
+  void setSimulatedGpsRoute(List<GpsPoint> points) {
+    _sessionGpsPoints
+      ..clear()
+      ..addAll(points);
+    final simplified = DouglasPeuckerSimplifier.simplify(points);
+    state = state.copyWith(
+      gpsRoutePoints: List.unmodifiable(points),
+      simplifiedGpsPoints: List.unmodifiable(simplified),
+      hasGpsRoute: simplified.length >= 2,
+    );
+  }
+
   @override
   void dispose() {
+    _stopLocationTracking();
     _stopHeartRateMonitoring();
     _sessionManager?.removeSafePauseListener(_onSafePauseRequested);
     _sessionTimer?.cancel();
@@ -555,6 +612,7 @@ final flowSessionProvider =
   final repo = ref.watch(databaseRepositoryProvider);
   final widgetService = ref.watch(homeWidgetServiceProvider);
   final healthService = ref.watch(healthSyncServiceProvider);
+  final locationService = ref.watch(locationTrackingServiceProvider);
   return FlowSessionNotifier(
     audioService,
     repo,
@@ -562,5 +620,6 @@ final flowSessionProvider =
     sessionManager,
     healthService,
     () => ref.read(userSettingsProvider),
+    locationService,
   );
 });
